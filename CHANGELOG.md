@@ -1,5 +1,13 @@
 # 更新日志
 
+## v0.1.2
+
+- 修复 Windows 输入法安装：改为通过官方 TSF COM 接口在 HKLM 注册 TIP 与类别，
+  并调用 `input.dll!InstallLayoutOrTip` / 用户语言列表把输入法加入 Win+空格 切换列表
+- 新增 `安装输入法.bat` / `卸载输入法.bat` / `检查安装.bat`，双击即可运行（自动提权，绕过执行策略）
+- PowerShell 脚本统一添加 UTF-8 BOM，避免中文显示名称乱码
+- 命令行工具可执行文件由 `shurufa` 更名为 `shurufa-cli`，避免误当成系统输入法运行
+
 ## v0.1.1
 
 - Windows 宿主升级为完整 TSF 文本服务：实现 `DllGetClassObject` / `IClassFactory`、

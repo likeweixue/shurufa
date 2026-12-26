@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 cargo build --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
 $dll = Join-Path $PSScriptRoot 'target/release/shurufa_windows.dll'
 if (-not (Test-Path $dll)) {
@@ -8,17 +8,24 @@ if (-not (Test-Path $dll)) {
 $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 Copy-Item -Path $dll -Destination (Join-Path $dist 'shurufa_windows.dll') -Force
-Copy-Item -Path (Join-Path $PSScriptRoot 'install.ps1') -Destination $dist -Force
-Copy-Item -Path (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $dist -Force
+foreach ($name in @('install.ps1', 'uninstall.ps1', 'check.ps1', '安装输入法.bat', '卸载输入法.bat', '检查安装.bat')) {
+    Copy-Item -Path (Join-Path $PSScriptRoot $name) -Destination $dist -Force
+}
 @'
-输入法 · Windows TSF 输入法
+输入法 · Windows 系统拼音输入法 (TSF)
 WorkBuddy & likeweixue
 
-安装：右键 install.ps1 → 使用 PowerShell 运行（无需管理员权限）
-卸载：运行 uninstall.ps1
+【安装】双击 安装输入法.bat（会自动请求管理员权限）
+【卸载】双击 卸载输入法.bat
+【诊断】双击 检查安装.bat，查看注册状态
 
-安装后按 Win + 空格，选择「中文(简体，中国) → 输入法」。
-输入拼音后按空格选择首个候选，数字 1-9 选择对应候选，Enter 上屏拼音，Esc 取消。
+注意：shurufa.exe / shurufa-cli.exe 是命令行体验工具，不是系统输入法，
+      不要运行它们来打字。
+
+安装后按 Win + 空格，选择「中文(简体，中国) → 输入法」；
+若列表未刷新，注销并重新登录一次即可。
+
+使用：字母输入拼音，空格/1-9 选词，Enter 上屏拼音，Backspace 退格，Esc 取消。
 '@ | Set-Content -Path (Join-Path $dist 'README.txt') -Encoding UTF8
 
 $zipDir = Join-Path $PSScriptRoot 'target/release'

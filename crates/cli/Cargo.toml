@@ -8,7 +8,7 @@ repository.workspace = true
 description.workspace = true
 
 [[bin]]
-name = "shurufa"
+name = "shurufa-cli"
 path = "src/main.rs"
 
 [dependencies]

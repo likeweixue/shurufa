@@ -19,10 +19,10 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux-x64
-            bin: shurufa
+            bin: shurufa-cli
           - os: windows-latest
             name: windows-x64
-            bin: shurufa.exe
+            bin: shurufa-cli.exe
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -59,7 +59,7 @@ jobs:
         run: |
           cargo build --release -p shurufa-cli
           (cd platforms/macos/build && zip -qr "$GITHUB_WORKSPACE/shurufa-macos.zip" "输入法.app")
-          (cd target/release && zip -q "$GITHUB_WORKSPACE/shurufa-cli-macos-arm64.zip" shurufa)
+          (cd target/release && zip -q "$GITHUB_WORKSPACE/shurufa-cli-macos-arm64.zip" shurufa-cli)
       - uses: actions/upload-artifact@v4
         with:
           name: macos-app
