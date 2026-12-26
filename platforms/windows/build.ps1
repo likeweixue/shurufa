@@ -1,5 +1,4 @@
 $ErrorActionPreference = 'Stop'
-$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 cargo build --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
 $dll = Join-Path $PSScriptRoot 'target/release/shurufa_windows.dll'
 if (-not (Test-Path $dll)) {
@@ -22,7 +21,9 @@ WorkBuddy & likeweixue
 输入拼音后按空格选择首个候选，数字 1-9 选择对应候选，Enter 上屏拼音，Esc 取消。
 '@ | Set-Content -Path (Join-Path $dist 'README.txt') -Encoding UTF8
 
-$zip = Join-Path $root 'target/release/shurufa-windows.zip'
+$zipDir = Join-Path $PSScriptRoot 'target/release'
+New-Item -ItemType Directory -Force $zipDir | Out-Null
+$zip = Join-Path $zipDir 'shurufa-windows.zip'
 Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zip -Force
 Write-Host "构建完成：$dll"
 Write-Host "安装包：$zip"
