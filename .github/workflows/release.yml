@@ -69,16 +69,18 @@ jobs:
             shurufa-cli-macos-arm64.zip
 
   windows:
-    name: Windows TSF DLL
+    name: Windows TSF 输入法
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --release --manifest-path platforms/windows/Cargo.toml
+      - run: cargo test --manifest-path platforms/windows/Cargo.toml
+      - run: ./platforms/windows/build.ps1
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-dll
-          path: platforms/windows/target/release/shurufa_windows.dll
+          name: windows-ime
+          path: target/release/shurufa-windows.zip
 
   android:
     name: Android APK
