@@ -301,6 +301,35 @@ pub struct ITfEditSessionVtbl {
 }
 
 #[repr(C)]
+pub struct ITfTextInputProcessor {
+    pub lp_vtbl: *const ITfTextInputProcessorVtbl,
+}
+#[repr(C)]
+pub struct ITfTextInputProcessorEx {
+    pub lp_vtbl: *const ITfTextInputProcessorExVtbl,
+}
+#[repr(C)]
+pub struct ITfKeyEventSink {
+    pub lp_vtbl: *const ITfKeyEventSinkVtbl,
+}
+#[repr(C)]
+pub struct ITfCompositionSink {
+    pub lp_vtbl: *const ITfCompositionSinkVtbl,
+}
+#[repr(C)]
+pub struct ITfThreadMgrEventSink {
+    pub lp_vtbl: *const ITfThreadMgrEventSinkVtbl,
+}
+#[repr(C)]
+pub struct ITfEditSession {
+    pub lp_vtbl: *const ITfEditSessionVtbl,
+}
+#[repr(C)]
+pub struct IClassFactory {
+    pub lp_vtbl: *const IClassFactoryVtbl,
+}
+
+#[repr(C)]
 pub struct IClassFactoryVtbl {
     pub query_interface: crate::com::QueryInterfaceFn,
     pub add_ref: crate::com::AddRefFn,
@@ -391,7 +420,7 @@ unsafe fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-unsafe fn set_selection_to(tsf: &mut TextService, context: &ComPtr<ITfContext>, ec: u32, range: *mut ITfRange) {
+unsafe fn set_selection_to(context: &ComPtr<ITfContext>, range: *mut ITfRange) {
     let sel = TfSelection {
         range,
         style: TfSelectionStyle {
@@ -400,7 +429,6 @@ unsafe fn set_selection_to(tsf: &mut TextService, context: &ComPtr<ITfContext>, 
         },
     };
     ((*(*context.as_ptr()).lp_vtbl).set_selection)(context.as_ptr(), 1, 1, &sel);
-    let _ = tsf;
 }
 
 unsafe fn composition_range(tsf: &TextService) -> Option<ComPtr<ITfRange>> {
@@ -465,7 +493,7 @@ unsafe extern "system" fn edit_do_edit_session(
                 if hr != S_OK || sel.range.is_null() {
                     return E_FAIL;
                 }
-                let initial = ComPtr::from_raw(sel.range);
+                let initial = ComPtr::from_raw(sel.range).unwrap();
                 if let Some(cc) = context.query_interface::<ITfContextComposition>() {
                     let mut comp: *mut ITfComposition = ptr::null_mut();
                     let sink = &tsf.comp_sink as *const _ as *mut ITfCompositionSink;
@@ -496,7 +524,7 @@ unsafe extern "system" fn edit_do_edit_session(
                 if hr != S_OK {
                     return hr;
                 }
-                set_selection_to(tsf, &context, ec, range.as_ptr());
+                set_selection_to(&context, range.as_ptr());
                 tsf.last_rect = caret_rect(&context, ec, range.as_ptr());
             }
             S_OK
@@ -511,7 +539,7 @@ unsafe extern "system" fn edit_do_edit_session(
                     wide_text.as_ptr(),
                     wide_text.len() as i32 - 1,
                 );
-                set_selection_to(tsf, &context, ec, range.as_ptr());
+                set_selection_to(&context, range.as_ptr());
                 if let Some(comp) = tsf.composition.take() {
                     ((*(*comp.as_ptr()).lp_vtbl).end_composition)(comp.as_ptr(), ec);
                 }
@@ -534,7 +562,7 @@ unsafe extern "system" fn edit_do_edit_session(
                 ) == S_OK
                     && !sel.range.is_null()
                 {
-                    let r = ComPtr::from_raw(sel.range);
+                    let r = ComPtr::from_raw(sel.range).unwrap();
                     ((*(*r.as_ptr()).lp_vtbl).set_text)(
                         r.as_ptr(),
                         ec,
@@ -542,7 +570,7 @@ unsafe extern "system" fn edit_do_edit_session(
                         wide_text.as_ptr(),
                         wide_text.len() as i32 - 1,
                     );
-                    set_selection_to(tsf, &context, ec, r.as_ptr());
+                    set_selection_to(&context, r.as_ptr());
                 }
             }
             S_OK
@@ -765,7 +793,7 @@ impl TextService {
         if letter {
             let ch = (vk as u8 as char).to_ascii_lowercase();
             match self.session.feed(ch) {
-                shurufa_core::FeedResult::Composing(_) => {
+                None => {
                     let preedit = self.session.buffer().to_string();
                     if self.request_edit(EditAction::Update(preedit)) {
                         let cands: Vec<String> = self
@@ -777,7 +805,7 @@ impl TextService {
                         self.candidate.update(&cands, self.last_rect);
                     }
                 }
-                shurufa_core::FeedResult::Commit(text) => {
+                Some(text) => {
                     self.request_edit(EditAction::Commit(text));
                     self.candidate.hide();
                 }

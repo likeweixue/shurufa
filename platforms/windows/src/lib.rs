@@ -75,6 +75,10 @@ impl ShurufaSession {
         self.engine.is_composing()
     }
 
+    pub fn save(&mut self) -> std::io::Result<()> {
+        self.engine.save()
+    }
+
     pub fn flush(&mut self) {
         let _ = self.engine.save();
     }
