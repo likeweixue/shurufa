@@ -49,6 +49,8 @@ jobs:
   macos:
     name: macOS 输入法插件
     runs-on: macos-latest
+    # GitHub arm64 runner 偶发容量不足排队取消，不阻塞其余平台发布
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -77,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-ime
-          path: target/release/shurufa-windows.zip
+          path: platforms/windows/target/release/shurufa-windows.zip
 
   android:
     name: Android APK
