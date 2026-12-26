@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 cargo build --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
-$dll = Join-Path $root 'target/release/shurufa_windows.dll'
+$dll = Join-Path $PSScriptRoot 'target/release/shurufa_windows.dll'
 if (-not (Test-Path $dll)) {
     throw "未找到 $dll"
 }
