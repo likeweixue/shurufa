@@ -82,15 +82,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: 准备 Android NDK 与 Gradle
-        run: |
-          NDK="$ANDROID_HOME/ndk/26.3.11579264"
-          if [ ! -d "$NDK" ]; then
-            yes | sdkmanager "ndk;26.3.11579264" > /dev/null
-          fi
-          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp
-          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+        run: bash platforms/android/ci/setup.sh
       - name: 构建 Rust 核心
         run: |
           export CC_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"

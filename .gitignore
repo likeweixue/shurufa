@@ -17,6 +17,7 @@ platforms/android/app/src/main/jniLibs/*/*.so
 platforms/windows/target/
 platforms/ios/build/
 
-# 本地运行数据
+# 本地运行数据与项目内部记录
 .shurufa/
+.workbuddy/
 *.log
