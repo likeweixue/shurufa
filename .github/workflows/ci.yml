@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -25,11 +25,13 @@ jobs:
         run: cargo build --release -p shurufa-cli
 
   macos-ime:
-    name: macOS 输入法插件
+    name: macOS 输入法插件与测试
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: 单元测试
+        run: cargo test --workspace
       - name: 构建 输入法.app
         run: ./platforms/macos/build.sh
       - uses: actions/upload-artifact@v4
