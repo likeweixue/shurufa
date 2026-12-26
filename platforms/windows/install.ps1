@@ -55,9 +55,20 @@ public static class ShurufaTsf {
         void AddLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile,
             [MarshalAs(UnmanagedType.LPWStr)] string pchDesc, uint cchDesc,
             [MarshalAs(UnmanagedType.LPWStr)] string pchIconFile, uint cchFile, uint uIconIndex);
-        void RemoveLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile, int fEnable);
+        void RemoveLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile);
+        void _slot4();
+        void _slot5();
+        void _slot6();
+        void _slot7();
+        void _slot8();
+        void _slot9();
+        void _slot10();
+        void _slot11();
+        void _slot12();
+        void _slot13();
+        void EnableLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile, [MarshalAs(UnmanagedType.Bool)] bool fEnable);
         void IsEnabledLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile, out int pfEnable);
-        void EnableLanguageProfileByDefault(ref Guid rclsid, ushort langid, ref Guid guidProfile, int fEnable);
+        void EnableLanguageProfileByDefault(ref Guid rclsid, ushort langid, ref Guid guidProfile, [MarshalAs(UnmanagedType.Bool)] bool fEnable);
         void SubstituteKeyboardLayout(ref Guid rclsid, ushort langid, ref Guid guidProfile, IntPtr hKL);
     }
 
@@ -89,7 +100,7 @@ public static class ShurufaTsf {
             var profiles = (ITfInputProcessorProfiles)Marshal.GetObjectForIUnknown(raw);
             profiles.Register(ref clsid);
             profiles.AddLanguageProfile(ref clsid, 0x0804, ref profile, desc, (uint)desc.Length, null, 0, 0);
-            profiles.EnableLanguageProfileByDefault(ref clsid, 0x0804, ref profile, 1);
+            profiles.EnableLanguageProfileByDefault(ref clsid, 0x0804, ref profile, true);
         } finally {
             Marshal.Release(raw);
         }

@@ -64,7 +64,7 @@ public static class ShurufaTsfU {
         void AddLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile,
             [MarshalAs(UnmanagedType.LPWStr)] string pchDesc, uint cchDesc,
             [MarshalAs(UnmanagedType.LPWStr)] string pchIconFile, uint cchFile, uint uIconIndex);
-        void RemoveLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile, int fEnable);
+        void RemoveLanguageProfile(ref Guid rclsid, ushort langid, ref Guid guidProfile);
     }
     [DllImport("ole32.dll", PreserveSig = false)]
     private static extern void CoCreateInstance(ref Guid rclsid, IntPtr outer, uint clsctx, ref Guid riid, out IntPtr ppv);
@@ -94,7 +94,7 @@ public static class ShurufaTsfU {
         CoCreateInstance(ref cProfiles, IntPtr.Zero, 1, ref iProfiles, out raw);
         try {
             var p = (ITfInputProcessorProfiles)Marshal.GetObjectForIUnknown(raw);
-            try { p.RemoveLanguageProfile(ref clsid, 0x0804, ref profile, 1); } catch { }
+            try { p.RemoveLanguageProfile(ref clsid, 0x0804, ref profile); } catch { }
             try { p.Unregister(ref clsid); } catch { }
         } finally { Marshal.Release(raw); }
     }
