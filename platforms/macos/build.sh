@@ -15,10 +15,10 @@ cp "$ROOT/platforms/macos/Info.plist" "$OUT/Contents/Info.plist"
 
 swiftc -O \
   -import-objc-header "$ROOT/crates/core/include/shurufa.h" \
-  -L "$ROOT/target/release" \
-  -lshurufa_core \
+  "$ROOT/target/release/libshurufa_core.a" \
   "$ROOT/platforms/macos/Sources/main.swift" \
   "$ROOT/platforms/macos/Sources/ShurufaIM.swift" \
   -o "$OUT/Contents/MacOS/输入法"
 
+strip "$OUT/Contents/MacOS/输入法"
 echo "==> 完成：$OUT"
