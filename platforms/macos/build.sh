@@ -14,7 +14,7 @@ mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$ROOT/platforms/macos/Info.plist" "$OUT/Contents/Info.plist"
 
 swiftc -O \
-  -import-objc-header "$ROOT/platforms/macos/Sources/ShurufaFFI.h" \
+  -import-objc-header "$ROOT/crates/core/include/shurufa.h" \
   -L "$ROOT/target/release" \
   -lshurufa_core \
   "$ROOT/platforms/macos/Sources/main.swift" \
