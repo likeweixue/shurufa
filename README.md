@@ -23,7 +23,7 @@
         ┌──────────────┬───────────┼──────────────┬──────────────┐
         ▼              ▼           ▼              ▼              ▼
   macOS IME      Windows TSF   Android IME    iOS 键盘扩展    CLI / 工具
-  InputMethodKit 注册表+COM    JNI + Service  UIInputVC      shurufa
+  InputMethodKit COM+候选栏    JNI + Service  UIInputVC      shurufa
 ```
 
 | 模块 | 路径 | 说明 |
@@ -31,7 +31,7 @@
 | 核心引擎 | `crates/core` | 纯 Rust，含 411 个标准音节、2200+ 内置词条、C FFI |
 | 命令行工具 | `crates/cli` | 候选查询、模拟输入、用户词与词库管理 |
 | macOS 宿主 | `platforms/macos` | InputMethodKit 插件，Swift 直接链接静态库 |
-| Windows 宿主 | `platforms/windows` | TSF 注册表注册与核心会话封装 |
+| Windows 宿主 | `platforms/windows` | 原生 TSF COM 文本服务 + 圆角候选栏 + 用户级安装脚本 |
 | Android 宿主 | `platforms/android` | Kotlin `InputMethodService` + JNI 适配层 |
 | iOS 宿主 | `platforms/ios` | Swift 自定义键盘扩展 + 核心静态库构建脚本 |
 | 自动构建 | `.github/workflows` | CI 多平台测试构建；打 `v*` tag 自动发 Release |
@@ -43,7 +43,7 @@
 | 命令行 / 核心库 | 可用 | 全拼、简拼、混合输入、模糊音、自动学习均已通过单元测试 |
 | macOS | 可编译、可安装 | 静态链接的自包含 `输入法.app`，本地与 CI 均构建通过；系统设置中启用即可 |
 | Android | 可安装 | Kotlin IME + JNI + Gradle，CI 自动构建 arm64-v8a APK |
-| Windows | 基础设施 | 注册表注册与核心会话已就绪，TSF COM 文本处理接口待补齐 |
+| Windows | 可安装 | 原生 TSF 输入法（编码内联显示 + 黑色圆角候选栏），`shurufa-windows.zip` 解压后运行 `install.ps1` 即可 |
 | iOS | 源码就绪 | 自定义键盘扩展源码；受系统限制需 Xcode 打包签名，无法替代系统输入法 |
 
 > iOS 系统不允许第三方安装系统级输入法，只能提供在指定 App 内手动切换的自定义键盘；这不是实现问题，而是平台限制。
@@ -92,13 +92,21 @@ rustup target add aarch64-linux-android
 
 安装 APK 后在「系统设置 → 键盘 → 管理键盘」中启用「输入法」。
 
-### Windows 构建
+### Windows 安装（无需管理员权限）
+
+从 Release 下载 `shurufa-windows.zip`，解压后右键 `install.ps1` → 「使用 PowerShell 运行」。
+然后在「设置 → 时间和语言 → 语言 → 中文(简体，中国) → 选项 → 键盘」中添加「输入法」，或按 `Win + 空格` 切换。
+
+- 输入拼音：编码内联显示在光标处，下方弹出黑色圆角候选栏（首候选绿色高亮）
+- `Space` / `1-9` 选词、`Enter` 上屏原始拼音、`Backspace` 退格、`Esc` 取消
+- 卸载：运行同目录 `uninstall.ps1`
+
+自行构建：
 
 ```powershell
 .\platforms\windows\build.ps1
+# 产物：target/release/shurufa-windows.zip（含 DLL 与安装/卸载脚本）
 ```
-
-当前提供核心会话与 TSF 注册模块，完整输入处理接口见路线图。
 
 ## 词库与本地数据
 
@@ -122,7 +130,7 @@ rustup target add aarch64-linux-android
 - [x] 离线拼音核心引擎、用户词库、C ABI
 - [x] macOS InputMethodKit 插件与命令行工具
 - [x] GitHub Actions CI 与 Release 自动构建
-- [ ] Windows TSF `ITfTextInputProcessor` / `ITfKeyEventSink` 完整实现
+- [x] Windows TSF `ITfTextInputProcessor` / `ITfKeyEventSink` 实现与候选栏
 - [ ] Android 候选翻页、符号与中英混输快捷键
 - [ ] iOS 键盘扩展 Xcode 工程与签名打包
 - [ ] 更大规模开源词库导入工具与词频调优

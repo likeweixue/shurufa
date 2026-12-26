@@ -1,5 +1,15 @@
 # 更新日志
 
+## v0.1.1
+
+- Windows 宿主升级为完整 TSF 文本服务：实现 `DllGetClassObject` / `IClassFactory`、
+  `ITfTextInputProcessor` / `ITfTextInputProcessorEx`、`ITfKeyEventSink`、
+  `ITfThreadMgrEventSink` 与 `ITfCompositionSink`
+- 支持在任意 TSF 应用中内联显示拼音编码、上屏候选词、退格/取消/数字选词与自动学习
+- 新增仿原生黑色圆角候选栏（绿色高亮首候选，支持鼠标点击选词）
+- 新增 `install.ps1` / `uninstall.ps1` 用户级安装卸载脚本（无需管理员权限）
+- Release 的 Windows 产物改为可直接安装的 `shurufa-windows.zip`
+
 ## v0.1.0
 
 - 建立 Rust workspace：`shurufa-core`（纯 Rust 零第三方依赖）与 `shurufa-cli`
