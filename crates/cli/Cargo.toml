@@ -1,0 +1,15 @@
+[package]
+name = "shurufa-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "输入法命令行体验与词库管理工具"
+
+[[bin]]
+name = "shurufa"
+path = "src/main.rs"
+
+[dependencies]
+shurufa-core = { path = "../core" }

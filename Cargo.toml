@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/cli",
+]
+exclude = ["platforms/windows"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["WorkBuddy", "likeweixue"]
+repository = "https://github.com/likeweixue/shurufa"
+description = "输入法 —— 轻量、离线、跨平台的 Rust 拼音输入法"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

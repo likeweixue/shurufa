@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  cli:
+    name: 命令行工具 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x64
+            bin: shurufa
+          - os: macos-latest
+            name: macos-arm64
+            bin: shurufa
+          - os: windows-latest
+            name: windows-x64
+            bin: shurufa.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p shurufa-cli
+      - name: 打包
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/release/${{ matrix.bin }}" dist/
+          cd dist && zip -q "../shurufa-cli-${{ matrix.name }}.zip" "${{ matrix.bin }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.name }}
+          path: shurufa-cli-${{ matrix.name }}.zip
+
+  macos:
+    name: macOS 输入法插件
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: ./platforms/macos/build.sh
+      - name: 打包
+        run: |
+          cd platforms/macos/build
+          zip -qr "$GITHUB_WORKSPACE/shurufa-macos.zip" "输入法.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: shurufa-macos.zip
+
+  windows:
+    name: Windows TSF DLL
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --manifest-path platforms/windows/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dll
+          path: platforms/windows/target/release/shurufa_windows.dll
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: 安装 Android NDK
+        run: |
+          sdkmanager "ndk;26.3.11579264"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
+      - name: 构建 Rust 核心
+        run: |
+          export CC_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          cargo build --release --manifest-path Cargo.toml -p shurufa-core --target aarch64-linux-android
+          mkdir -p platforms/android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libshurufa_core.so platforms/android/app/src/main/jniLibs/arm64-v8a/
+      - name: 构建 APK
+        working-directory: platforms/android
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: platforms/android/app/build/outputs/apk/debug/*.apk
+
+  publish:
+    name: 发布 Release
+    needs: [cli, macos, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: 创建 GitHub Release 并上传产物
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-assets/* \
+            --title "输入法 $GITHUB_REF_NAME" \
+            --generate-notes

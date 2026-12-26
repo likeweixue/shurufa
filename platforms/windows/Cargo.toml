@@ -1,0 +1,14 @@
+[package]
+name = "shurufa-windows"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["WorkBuddy", "likeweixue"]
+repository = "https://github.com/likeweixue/shurufa"
+description = "输入法 Windows TSF 宿主"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+shurufa-core = { path = "../../crates/core" }

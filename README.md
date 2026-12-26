@@ -1,0 +1,137 @@
+# 输入法
+
+> 轻量、离线、单机的跨平台拼音输入法。不登录、不联网、不收集任何输入内容，装好就能用。
+
+由 **WorkBuddy** 与 **likeweixue** 联合开发 · MIT License · 仓库：<https://github.com/likeweixue/shurufa>
+
+## 为什么做这个
+
+- **穷，买不起服务器**：没有账号系统、没有云端同步、没有网络请求，所有词频与输入习惯只保存在本机。
+- **轻量**：核心引擎纯 Rust、零第三方依赖，Release 静态库数百 KB，输入延迟亚毫秒级。
+- **安装即用**：一套核心引擎 + 各平台原生薄宿主，各自打包成系统输入法插件 / 应用。
+- **开源可改**：词库、配置、用户词典都是纯文本，随时备份、导入、手工编辑。
+
+## 架构
+
+```text
+                    ┌───────────────────────────────┐
+                    │   shurufa-core（纯 Rust 零依赖） │
+                    │  拼音解析 · 词库 · 排序 · 学习   │
+                    │  配置 · 离线用户词典             │
+                    └──────────────┬────────────────┘
+                                   │ C ABI (crates/core/include/shurufa.h)
+        ┌──────────────┬───────────┼──────────────┬──────────────┐
+        ▼              ▼           ▼              ▼              ▼
+  macOS IME      Windows TSF   Android IME    iOS 键盘扩展    CLI / 工具
+  InputMethodKit 注册表+COM    JNI + Service  UIInputVC      shurufa
+```
+
+| 模块 | 路径 | 说明 |
+| --- | --- | --- |
+| 核心引擎 | `crates/core` | 纯 Rust，含 411 个标准音节、2200+ 内置词条、C FFI |
+| 命令行工具 | `crates/cli` | 候选查询、模拟输入、用户词与词库管理 |
+| macOS 宿主 | `platforms/macos` | InputMethodKit 插件，Swift 直接链接静态库 |
+| Windows 宿主 | `platforms/windows` | TSF 注册表注册与核心会话封装 |
+| Android 宿主 | `platforms/android` | Kotlin `InputMethodService` + JNI 适配层 |
+| iOS 宿主 | `platforms/ios` | Swift 自定义键盘扩展 + 核心静态库构建脚本 |
+| 自动构建 | `.github/workflows` | CI 多平台测试构建；打 `v*` tag 自动发 Release |
+
+## 平台进度
+
+| 平台 | 状态 | 说明 |
+| --- | --- | --- |
+| 命令行 / 核心库 | 可用 | 全拼、简拼、混合输入、模糊音、自动学习均已通过单元测试 |
+| macOS | 可编译、可安装 | `输入法.app` 已在 macOS 本地编译验证；系统设置中启用即可 |
+| Android | 工程完整 | Kotlin IME + JNI + Gradle，CI 构建 arm64 APK |
+| Windows | 基础设施 | 注册表注册与核心会话已就绪，TSF COM 文本处理接口待补齐 |
+| iOS | 源码就绪 | 自定义键盘扩展源码；受系统限制需 Xcode 打包签名，无法替代系统输入法 |
+
+> iOS 系统不允许第三方安装系统级输入法，只能提供在指定 App 内手动切换的自定义键盘；这不是实现问题，而是平台限制。
+
+## 快速开始
+
+### 编译核心与命令行工具
+
+```bash
+cargo test --workspace
+cargo build --release -p shurufa-cli
+./target/release/shurufa nihao        # 查询候选
+./target/release/shurufa              # 交互式模拟输入
+```
+
+常用子命令：
+
+```bash
+shurufa add 输入法 shurufa            # 添加用户词
+shurufa import my_dict.txt            # 导入外部词库
+shurufa dict                          # 查看词库统计
+shurufa dict ni                       # 按拼音前缀检索
+shurufa config --fuzzy off --page 9   # 修改配置
+shurufa path                          # 显示本地数据目录
+```
+
+### macOS 安装
+
+```bash
+./platforms/macos/build.sh
+./platforms/macos/install.sh
+```
+
+然后在「系统设置 → 键盘 → 输入法」中点击「+」添加「输入法」，按 `Ctrl + Space` 切换。
+快捷键：数字 `1-9` 选词、`Space` / `Return` 选首候选、`↑/↓` 翻页、`Backspace` 退格、`Esc` 取消。
+
+### Android 构建
+
+在装有 Android SDK/NDK 的环境：
+
+```bash
+rustup target add aarch64-linux-android
+# 1. 构建 libshurufa_core.so 并放入 platforms/android/app/src/main/jniLibs/arm64-v8a/
+# 2. cd platforms/android && gradle assembleDebug
+```
+
+安装 APK 后在「系统设置 → 键盘 → 管理键盘」中启用「输入法」。
+
+### Windows 构建
+
+```powershell
+.\platforms\windows\build.ps1
+```
+
+当前提供核心会话与 TSF 注册模块，完整输入处理接口见路线图。
+
+## 词库与本地数据
+
+默认数据目录（可用 `SHURUFA_DATA_DIR` 覆盖）：
+
+| 平台 | 默认路径 |
+| --- | --- |
+| macOS / Linux | `~/.config/shurufa` |
+| Windows | `%APPDATA%\shurufa` |
+| Android | App 私有 `files/shurufa` |
+
+目录内文件：
+
+- `config.toml`：模糊音、每页候选数、自动学习、英文模式
+- `user_dict.txt`：用户词库，UTF-8 纯文本，格式 `拼音(音节空格分隔)\t词\t权重`，可直接手工编辑
+
+支持全拼、简拼、混合输入（如 `nihao`、`nh`、`nih`），以及 `zh/z`、`ch/c`、`sh/s`、`in/ing`、`en/eng`、`ang/an`、`n/l` 模糊音（可在配置中关闭）。
+
+## 路线图
+
+- [x] 离线拼音核心引擎、用户词库、C ABI
+- [x] macOS InputMethodKit 插件与命令行工具
+- [x] GitHub Actions CI 与 Release 自动构建
+- [ ] Windows TSF `ITfTextInputProcessor` / `ITfKeyEventSink` 完整实现
+- [ ] Android 候选翻页、符号与中英混输快捷键
+- [ ] iOS 键盘扩展 Xcode 工程与签名打包
+- [ ] 更大规模开源词库导入工具与词频调优
+- [ ] 皮肤/候选栏样式、快捷输入与自定义短语
+
+## 贡献
+
+欢迎提 Issue 与 PR。词库纠错、平台适配、性能优化都是非常有价值的方向。
+
+## 许可
+
+[MIT](LICENSE) © 2026 machnagsheng · WorkBuddy & likeweixue

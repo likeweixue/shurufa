@@ -1,0 +1,15 @@
+[package]
+name = "shurufa-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "输入法核心引擎：纯 Rust、零依赖、离线拼音输入与用户词库"
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+default = []
+ffi = []

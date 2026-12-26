@@ -1,0 +1,2237 @@
+# 输入法内置基础词库（自动生成）
+
+# 格式：拼音(音节空格分隔)\t词\t权重
+
+# 用户自定义词库见 user_dict.txt，格式相同，优先级高于本文件。
+
+a	啊	260
+a	阿	244
+ai	爱	260
+ai	挨	244
+ai	哀	228
+ai	埃	212
+ai	哎	196
+an	安	260
+an	按	244
+an	暗	228
+an	案	212
+an	岸	196
+ang	昂	260
+ao	傲	260
+ao	奥	244
+ao	熬	228
+ao	凹	212
+ao	袄	196
+ba	把	260
+ba	八	244
+ba	爸	228
+ba	巴	212
+ba	吧	196
+ba	拔	180
+bai	白	260
+bai	百	244
+bai	摆	228
+bai	败	212
+bai	拜	196
+ban	半	260
+ban	办	244
+ban	班	228
+ban	般	212
+ban	板	196
+ban	伴	180
+bang	帮	260
+bang	绑	244
+bang	棒	228
+bang	榜	212
+bang	磅	196
+bao	包	260
+bao	保	244
+bao	报	228
+bao	抱	212
+bao	宝	196
+bao	饱	180
+bei	北	260
+bei	被	244
+bei	背	228
+bei	备	212
+bei	杯	196
+bei	悲	180
+ben	本	260
+ben	笨	244
+ben	奔	228
+beng	蹦	260
+beng	崩	244
+bi	比	260
+bi	必	244
+bi	笔	228
+bi	闭	212
+bi	壁	196
+bi	毕	180
+bi	避	164
+bi	币	148
+bian	边	260
+bian	变	244
+bian	便	228
+bian	遍	212
+bian	编	196
+bian	辩	180
+biao	表	260
+biao	标	244
+biao	彪	228
+bie	别	260
+bie	憋	244
+bin	宾	260
+bin	彬	244
+bin	斌	228
+bing	并	260
+bing	病	244
+bing	冰	228
+bing	兵	212
+bing	柄	196
+bo	波	260
+bo	播	244
+bo	博	228
+bo	薄	212
+bo	玻	196
+bo	拨	180
+bu	不	260
+bu	布	244
+bu	步	228
+bu	部	212
+bu	补	196
+bu	捕	180
+ca	擦	260
+cai	菜	260
+cai	才	244
+cai	采	228
+cai	彩	212
+cai	猜	196
+can	参	260
+can	餐	244
+can	残	228
+can	惨	212
+can	灿	196
+cang	藏	260
+cang	仓	244
+cang	苍	228
+cang	舱	212
+cao	草	260
+cao	操	244
+cao	曹	228
+cao	槽	212
+ce	测	260
+ce	册	244
+ce	策	228
+ce	侧	212
+cen	参	260
+ceng	层	260
+ceng	曾	244
+ceng	蹭	228
+cha	查	260
+cha	茶	244
+cha	差	228
+cha	察	212
+cha	插	196
+chai	拆	260
+chai	柴	244
+chan	产	260
+chan	铲	244
+chan	颤	228
+chan	阐	212
+chang	长	260
+chang	场	244
+chang	常	228
+chang	厂	212
+chang	唱	196
+chang	尝	180
+chang	偿	164
+chao	超	260
+chao	朝	244
+chao	潮	228
+chao	吵	212
+chao	抄	196
+che	车	260
+che	扯	244
+che	撤	228
+che	彻	212
+chen	陈	260
+chen	沉	244
+chen	晨	228
+chen	趁	212
+chen	尘	196
+chen	衬	180
+cheng	成	260
+cheng	城	244
+cheng	程	228
+cheng	称	212
+cheng	承	196
+cheng	诚	180
+cheng	乘	164
+cheng	惩	148
+chi	吃	260
+chi	池	244
+chi	持	228
+chi	迟	212
+chi	尺	196
+chi	赤	180
+chi	翅	164
+chong	冲	260
+chong	虫	244
+chong	重	228
+chong	充	212
+chong	崇	196
+chou	抽	260
+chou	丑	244
+chou	仇	228
+chou	愁	212
+chou	臭	196
+chu	出	260
+chu	处	244
+chu	除	228
+chu	楚	212
+chu	厨	196
+chu	触	180
+chua	欻	260
+chuai	揣	260
+chuan	传	260
+chuan	船	244
+chuan	穿	228
+chuan	川	212
+chuan	串	196
+chuang	窗	260
+chuang	床	244
+chuang	创	228
+chuang	闯	212
+chuang	疮	196
+chui	吹	260
+chui	锤	244
+chui	垂	228
+chui	炊	212
+chun	春	260
+chun	纯	244
+chun	唇	228
+chun	蠢	212
+chuo	戳	260
+chuo	绰	244
+ci	次	260
+ci	词	244
+ci	此	228
+ci	刺	212
+ci	慈	196
+ci	磁	180
+ci	辞	164
+cong	从	260
+cong	聪	244
+cong	丛	228
+cong	葱	212
+cou	凑	260
+cu	粗	260
+cu	醋	244
+cu	促	228
+cu	簇	212
+cuan	窜	260
+cuan	攒	244
+cui	脆	260
+cui	翠	244
+cui	崔	228
+cui	催	212
+cun	村	260
+cun	存	244
+cun	寸	228
+cuo	错	260
+cuo	措	244
+cuo	挫	228
+da	大	260
+da	打	244
+da	达	228
+da	答	212
+da	搭	196
+dai	代	260
+dai	带	244
+dai	待	228
+dai	袋	212
+dai	戴	196
+dai	呆	180
+dan	但	260
+dan	单	244
+dan	淡	228
+dan	担	212
+dan	蛋	196
+dan	胆	180
+dan	弹	164
+dang	当	260
+dang	党	244
+dang	挡	228
+dang	档	212
+dang	荡	196
+dao	到	260
+dao	道	244
+dao	倒	228
+dao	刀	212
+dao	导	196
+dao	岛	180
+dao	盗	164
+de	的	260
+de	得	244
+de	德	228
+dei	得	260
+den	扽	260
+deng	等	260
+deng	灯	244
+deng	登	228
+deng	凳	212
+di	地	260
+di	第	244
+di	低	228
+di	底	212
+di	抵	196
+di	敌	180
+di	迪	164
+dia	嗲	260
+dian	点	260
+dian	电	244
+dian	店	228
+dian	典	212
+dian	垫	196
+dian	淀	180
+diao	调	260
+diao	掉	244
+diao	雕	228
+diao	吊	212
+diao	钓	196
+die	爹	260
+die	跌	244
+die	蝶	228
+die	叠	212
+ding	定	260
+ding	顶	244
+ding	订	228
+ding	丁	212
+ding	盯	196
+diu	丢	260
+dong	东	260
+dong	动	244
+dong	懂	228
+dong	冬	212
+dong	冻	196
+dong	洞	180
+dou	都	260
+dou	斗	244
+dou	豆	228
+dou	抖	212
+dou	逗	196
+du	度	260
+du	读	244
+du	独	228
+du	渡	212
+du	毒	196
+du	赌	180
+du	督	164
+duan	段	260
+duan	断	244
+duan	短	228
+duan	端	212
+duan	锻	196
+dui	对	260
+dui	队	244
+dui	堆	228
+dui	兑	212
+dun	顿	260
+dun	盾	244
+dun	蹲	228
+dun	敦	212
+duo	多	260
+duo	朵	244
+duo	躲	228
+duo	夺	212
+duo	舵	196
+e	饿	260
+e	恶	244
+e	额	228
+e	鹅	212
+e	讹	196
+ei	诶	260
+en	恩	260
+eng	嗯	260
+er	二	260
+er	而	244
+er	耳	228
+er	儿	212
+er	尔	196
+fa	发	260
+fa	法	244
+fa	伐	228
+fa	罚	212
+fa	乏	196
+fan	反	260
+fan	饭	244
+fan	犯	228
+fan	翻	212
+fan	范	196
+fan	烦	180
+fan	繁	164
+fang	方	260
+fang	放	244
+fang	房	228
+fang	防	212
+fang	访	196
+fang	纺	180
+fei	非	260
+fei	飞	244
+fei	费	228
+fei	肥	212
+fei	废	196
+fei	肺	180
+fen	分	260
+fen	份	244
+fen	粉	228
+fen	纷	212
+fen	奋	196
+fen	愤	180
+feng	风	260
+feng	封	244
+feng	疯	228
+feng	峰	212
+feng	锋	196
+feng	丰	180
+feng	逢	164
+feng	缝	148
+fiao	飙	260
+fo	佛	260
+fou	否	260
+fu	服	260
+fu	福	244
+fu	副	228
+fu	复	212
+fu	父	196
+fu	富	180
+fu	负	164
+fu	附	148
+fu	妇	132
+fu	傅	120
+ga	嘎	260
+gai	该	260
+gai	改	244
+gai	盖	228
+gai	概	212
+gan	干	260
+gan	感	244
+gan	赶	228
+gan	敢	212
+gan	甘	196
+gan	杆	180
+gan	肝	164
+gang	刚	260
+gang	钢	244
+gang	岗	228
+gang	港	212
+gang	纲	196
+gao	高	260
+gao	搞	244
+gao	告	228
+gao	稿	212
+gao	膏	196
+ge	个	260
+ge	哥	244
+ge	格	228
+ge	革	212
+ge	隔	196
+ge	割	180
+ge	歌	164
+gei	给	260
+gen	跟	260
+gen	根	244
+gen	艮	228
+geng	更	260
+geng	耕	244
+geng	庚	228
+geng	梗	212
+gong	工	260
+gong	共	244
+gong	公	228
+gong	功	212
+gong	攻	196
+gong	供	180
+gong	宫	164
+gou	够	260
+gou	狗	244
+gou	购	228
+gou	构	212
+gou	勾	196
+gu	古	260
+gu	故	244
+gu	固	228
+gu	顾	212
+gu	鼓	196
+gu	股	180
+gu	姑	164
+gu	估	148
+gua	挂	260
+gua	瓜	244
+gua	寡	228
+gua	刮	212
+guai	怪	260
+guai	乖	244
+guai	拐	228
+guan	关	260
+guan	观	244
+guan	管	228
+guan	官	212
+guan	馆	196
+guan	惯	180
+guan	冠	164
+guang	光	260
+guang	广	244
+guang	逛	228
+gui	贵	260
+gui	归	244
+gui	规	228
+gui	柜	212
+gui	鬼	196
+gui	桂	180
+gun	滚	260
+gun	棍	244
+guo	国	260
+guo	过	244
+guo	果	228
+guo	锅	212
+guo	裹	196
+ha	哈	260
+hai	还	260
+hai	海	244
+hai	害	228
+hai	孩	212
+hai	骇	196
+han	汉	260
+han	喊	244
+han	寒	228
+han	旱	212
+han	汗	196
+han	含	180
+han	韩	164
+hang	行	260
+hang	航	244
+hang	杭	228
+hao	好	260
+hao	号	244
+hao	毫	228
+hao	浩	212
+hao	耗	196
+hao	豪	180
+he	和	260
+he	何	244
+he	合	228
+he	喝	212
+he	河	196
+he	盒	180
+he	贺	164
+hei	黑	260
+hei	嘿	244
+hen	很	260
+hen	狠	244
+hen	恨	228
+hen	痕	212
+heng	横	260
+heng	恒	244
+heng	哼	228
+hong	红	260
+hong	洪	244
+hong	宏	228
+hong	虹	212
+hong	轰	196
+hong	哄	180
+hou	后	260
+hou	候	244
+hou	厚	228
+hou	喉	212
+hou	猴	196
+hu	胡	260
+hu	户	244
+hu	互	228
+hu	呼	212
+hu	虎	196
+hu	湖	180
+hu	护	164
+hua	花	260
+hua	话	244
+hua	画	228
+hua	化	212
+hua	华	196
+hua	划	180
+huai	坏	260
+huai	怀	244
+huai	槐	228
+huan	换	260
+huan	欢	244
+huan	环	228
+huan	还	212
+huan	缓	196
+huan	唤	180
+huang	黄	260
+huang	皇	244
+huang	晃	228
+huang	荒	212
+huang	慌	196
+huang	煌	180
+hui	会	260
+hui	回	244
+hui	汇	228
+hui	惠	212
+hui	毁	196
+hui	辉	180
+hui	慧	164
+hun	婚	260
+hun	混	244
+hun	浑	228
+hun	魂	212
+hun	昏	196
+huo	火	260
+huo	或	244
+huo	活	228
+huo	获	212
+huo	货	196
+huo	伙	180
+ji	几	260
+ji	记	244
+ji	计	228
+ji	机	212
+ji	基	196
+ji	急	180
+ji	集	164
+ji	级	148
+ji	极	132
+ji	即	120
+ji	济	120
+jia	家	260
+jia	加	244
+jia	价	228
+jia	假	212
+jia	架	196
+jia	甲	180
+jia	佳	164
+jian	见	260
+jian	件	244
+jian	建	228
+jian	间	212
+jian	简	196
+jian	健	180
+jian	减	164
+jian	检	148
+jiang	江	260
+jiang	将	244
+jiang	奖	228
+jiang	讲	212
+jiang	降	196
+jiang	酱	180
+jiao	叫	260
+jiao	教	244
+jiao	交	228
+jiao	脚	212
+jiao	角	196
+jiao	较	180
+jiao	焦	164
+jie	接	260
+jie	结	244
+jie	节	228
+jie	解	212
+jie	姐	196
+jie	界	180
+jie	借	164
+jin	今	260
+jin	进	244
+jin	近	228
+jin	金	212
+jin	尽	196
+jin	紧	180
+jin	仅	164
+jing	经	260
+jing	惊	244
+jing	京	228
+jing	精	212
+jing	静	196
+jing	境	180
+jing	镜	164
+jiong	炯	260
+jiu	就	260
+jiu	九	244
+jiu	酒	228
+jiu	旧	212
+jiu	救	196
+jiu	舅	180
+ju	举	260
+ju	句	244
+ju	巨	228
+ju	据	212
+ju	局	196
+ju	聚	180
+ju	拒	164
+juan	卷	260
+juan	捐	244
+juan	倦	228
+jue	觉	260
+jue	决	244
+jue	绝	228
+jue	掘	212
+jue	爵	196
+jun	军	260
+jun	君	244
+jun	均	228
+jun	俊	212
+ka	咖	260
+ka	卡	244
+kai	开	260
+kai	凯	244
+kai	慨	228
+kan	看	260
+kan	砍	244
+kan	刊	228
+kan	堪	212
+kang	抗	260
+kang	康	244
+kang	扛	228
+kang	炕	212
+kao	考	260
+kao	靠	244
+kao	烤	228
+kao	拷	212
+ke	可	260
+ke	课	244
+ke	科	228
+ke	克	212
+ke	客	196
+ke	刻	180
+kei	剋	260
+ken	肯	260
+ken	垦	244
+ken	恳	228
+keng	坑	260
+kong	空	260
+kong	控	244
+kong	孔	228
+kong	恐	212
+kou	口	260
+kou	扣	244
+kou	寇	228
+ku	哭	260
+ku	苦	244
+ku	库	228
+ku	裤	212
+ku	枯	196
+kua	夸	260
+kua	垮	244
+kua	挎	228
+kuai	快	260
+kuai	块	244
+kuai	筷	228
+kuan	宽	260
+kuan	款	244
+kuang	狂	260
+kuang	框	244
+kuang	矿	228
+kuang	况	212
+kui	亏	260
+kui	葵	244
+kui	愧	228
+kui	盔	212
+kun	困	260
+kun	昆	244
+kun	捆	228
+kuo	扩	260
+kuo	阔	244
+kuo	括	228
+la	拉	260
+la	啦	244
+la	辣	228
+la	腊	212
+la	蜡	196
+lai	来	260
+lai	莱	244
+lai	赖	228
+lan	蓝	260
+lan	兰	244
+lan	拦	228
+lan	栏	212
+lan	懒	196
+lan	烂	180
+lang	浪	196
+lang	狼	180
+lang	廊	164
+lang	郎	148
+lao	老	260
+lao	劳	244
+lao	牢	228
+lao	捞	212
+lao	姥	196
+le	了	260
+le	乐	244
+le	勒	228
+lei	累	260
+lei	雷	244
+lei	类	228
+lei	泪	212
+lei	擂	196
+leng	冷	260
+leng	愣	244
+li	理	260
+li	力	244
+li	立	228
+li	利	212
+li	例	196
+li	李	180
+li	离	164
+li	里	148
+lia	俩	260
+lian	连	260
+lian	联	244
+lian	练	228
+lian	脸	212
+lian	恋	196
+lian	莲	180
+liang	两	260
+liang	量	244
+liang	亮	228
+liang	梁	212
+liang	良	196
+liang	凉	180
+liao	聊	260
+liao	了	244
+liao	料	228
+liao	辽	212
+liao	疗	196
+lie	列	260
+lie	烈	244
+lie	裂	228
+lie	猎	212
+lin	林	260
+lin	临	244
+lin	邻	228
+lin	淋	212
+lin	磷	196
+ling	领	260
+ling	令	244
+ling	另	228
+ling	零	212
+ling	灵	196
+ling	铃	180
+liu	六	260
+liu	流	244
+liu	留	228
+liu	刘	212
+liu	柳	196
+lo	咯	260
+long	龙	260
+long	笼	244
+long	隆	228
+long	聋	212
+long	垄	196
+lou	楼	260
+lou	漏	244
+lou	搂	228
+lou	露	212
+lu	路	260
+lu	录	244
+lu	陆	228
+lu	露	212
+lu	卢	196
+lu	炉	180
+luan	乱	260
+luan	卵	244
+lun	论	260
+lun	轮	244
+lun	伦	228
+luo	落	260
+luo	罗	244
+luo	洛	228
+luo	络	212
+luo	裸	196
+lv	绿	260
+lv	旅	244
+lv	律	228
+lv	滤	212
+lv	驴	196
+lve	略	260
+ma	吗	260
+ma	马	244
+ma	码	228
+ma	妈	212
+ma	麻	196
+ma	骂	180
+mai	买	260
+mai	麦	244
+mai	卖	228
+mai	迈	212
+man	满	260
+man	慢	244
+man	漫	228
+man	曼	212
+man	瞒	196
+mang	忙	260
+mang	盲	244
+mang	芒	228
+mang	莽	212
+mao	猫	260
+mao	毛	244
+mao	冒	228
+mao	帽	212
+mao	贸	196
+mao	貌	180
+me	么	260
+mei	没	260
+mei	美	244
+mei	每	228
+mei	妹	212
+mei	梅	196
+mei	媒	180
+men	们	260
+men	门	244
+men	闷	228
+meng	梦	260
+meng	猛	244
+meng	蒙	228
+meng	盟	212
+meng	孟	196
+mi	米	260
+mi	密	244
+mi	秘	228
+mi	迷	212
+mi	弥	196
+mian	面	260
+mian	免	244
+mian	棉	228
+mian	眠	212
+mian	绵	196
+miao	秒	260
+miao	苗	244
+miao	妙	228
+miao	描	212
+miao	瞄	196
+mie	灭	260
+mie	蔑	244
+min	民	260
+min	敏	244
+min	抿	228
+ming	名	260
+ming	明	244
+ming	命	228
+ming	鸣	212
+ming	铭	196
+miu	谬	260
+mo	么	260
+mo	摸	244
+mo	模	228
+mo	磨	212
+mo	墨	196
+mo	末	180
+mo	莫	164
+mou	某	260
+mou	谋	244
+mu	目	260
+mu	木	244
+mu	母	228
+mu	墓	212
+mu	幕	196
+mu	牧	180
+na	那	260
+na	拿	244
+na	哪	228
+na	纳	212
+na	呐	196
+nai	奶	260
+nai	耐	244
+nai	乃	228
+nan	难	260
+nan	男	244
+nan	南	228
+nang	囊	260
+nao	闹	260
+nao	脑	244
+nao	恼	228
+nao	挠	212
+ne	呢	260
+nei	内	260
+nei	那	244
+nen	嫩	260
+neng	能	260
+ni	你	260
+ni	尼	244
+ni	泥	228
+ni	拟	212
+ni	逆	196
+nian	年	260
+nian	念	244
+nian	粘	228
+nian	碾	212
+niang	娘	260
+niang	酿	244
+niao	鸟	260
+niao	尿	244
+niao	捏	228
+nie	捏	260
+nie	孽	244
+nin	您	260
+ning	宁	260
+ning	凝	244
+ning	拧	228
+niu	牛	260
+niu	扭	244
+niu	纽	228
+nong	农	260
+nong	浓	244
+nong	弄	228
+nou	耨	260
+nu	努	260
+nu	怒	244
+nu	奴	228
+nuan	暖	260
+nuo	诺	260
+nuo	挪	244
+nuo	糯	228
+nv	女	260
+nve	虐	260
+o	哦	260
+o	噢	244
+ou	欧	260
+ou	偶	244
+ou	呕	228
+pa	怕	260
+pa	爬	244
+pa	帕	228
+pai	派	260
+pai	排	244
+pai	牌	228
+pai	拍	212
+pan	盘	260
+pan	判	244
+pan	叛	228
+pan	攀	212
+pan	盼	196
+pang	旁	260
+pang	胖	244
+pang	庞	228
+pao	跑	260
+pao	炮	244
+pao	泡	228
+pao	抛	212
+pei	配	260
+pei	陪	244
+pei	赔	228
+pei	培	212
+pen	喷	260
+pen	盆	244
+peng	碰	260
+peng	朋	244
+peng	棚	228
+peng	蓬	212
+peng	膨	196
+pi	皮	260
+pi	批	244
+pi	疲	228
+pi	匹	212
+pi	辟	196
+pian	片	260
+pian	篇	244
+pian	偏	228
+pian	骗	212
+piao	飘	260
+piao	票	244
+piao	漂	228
+pie	撇	260
+pin	品	260
+pin	拼	244
+pin	贫	228
+pin	频	212
+ping	平	260
+ping	评	244
+ping	瓶	228
+ping	凭	212
+ping	屏	196
+po	破	260
+po	坡	244
+po	泼	228
+po	婆	212
+po	迫	196
+pou	剖	260
+pu	普	260
+pu	谱	244
+pu	铺	228
+pu	扑	212
+pu	朴	196
+qi	起	260
+qi	气	244
+qi	期	228
+qi	七	212
+qi	其	196
+qi	奇	180
+qi	齐	164
+qi	骑	148
+qia	恰	260
+qia	卡	244
+qia	掐	228
+qian	前	260
+qian	钱	244
+qian	千	228
+qian	签	212
+qian	浅	196
+qian	欠	180
+qiang	强	260
+qiang	抢	244
+qiang	墙	228
+qiang	腔	212
+qiao	桥	260
+qiao	敲	244
+qiao	巧	228
+qiao	悄	212
+qiao	翘	196
+qie	且	260
+qie	切	244
+qie	窃	228
+qin	亲	260
+qin	琴	244
+qin	勤	228
+qin	侵	212
+qing	情	260
+qing	请	244
+qing	清	228
+qing	轻	212
+qing	青	196
+qing	倾	180
+qiong	穷	260
+qiong	琼	244
+qiu	求	260
+qiu	球	244
+qiu	秋	228
+qiu	丘	212
+qu	去	260
+qu	取	244
+qu	区	228
+qu	曲	212
+qu	屈	196
+qu	趋	180
+quan	全	260
+quan	权	244
+quan	泉	228
+quan	圈	212
+quan	劝	196
+que	却	260
+que	确	244
+que	缺	228
+que	雀	212
+qun	群	260
+qun	裙	244
+ran	然	260
+ran	染	244
+ran	燃	228
+rang	让	260
+rang	嚷	244
+rang	壤	228
+rao	饶	260
+rao	绕	244
+rao	扰	228
+re	热	260
+re	惹	244
+ren	人	260
+ren	认	244
+ren	任	228
+ren	忍	212
+ren	刃	196
+reng	扔	260
+reng	仍	244
+ri	日	260
+rong	容	260
+rong	融	244
+rong	荣	228
+rong	绒	212
+rong	溶	196
+rou	肉	260
+rou	柔	244
+rou	揉	228
+ru	如	260
+ru	入	244
+ru	乳	228
+ru	辱	212
+rua	挼	260
+ruan	软	260
+rui	锐	260
+rui	瑞	244
+run	润	260
+ruo	若	260
+ruo	弱	244
+sa	撒	260
+sa	洒	244
+sa	萨	228
+sai	塞	260
+sai	赛	244
+san	三	260
+san	散	244
+san	伞	228
+sang	桑	260
+sang	丧	244
+sang	嗓	228
+sao	扫	260
+sao	嫂	244
+sao	骚	228
+se	色	260
+se	涩	244
+se	塞	228
+sen	森	260
+seng	僧	260
+sha	杀	260
+sha	沙	244
+sha	傻	228
+sha	纱	212
+sha	刹	196
+shai	晒	260
+shai	筛	244
+shan	山	260
+shan	善	244
+shan	闪	228
+shan	扇	212
+shan	衫	196
+shan	删	180
+shang	上	260
+shang	商	244
+shang	尚	228
+shang	伤	212
+shang	赏	196
+shao	少	260
+shao	烧	244
+shao	稍	228
+shao	勺	212
+shao	绍	196
+she	社	260
+she	设	244
+she	舍	228
+she	蛇	212
+she	舌	196
+she	射	180
+shei	谁	260
+shen	身	260
+shen	深	244
+shen	神	228
+shen	甚	212
+shen	申	196
+shen	审	180
+sheng	生	260
+sheng	声	244
+sheng	升	228
+sheng	胜	212
+sheng	圣	196
+sheng	盛	180
+sheng	剩	164
+shi	是	260
+shi	时	244
+shi	十	228
+shi	事	212
+shi	使	196
+shi	始	180
+shi	式	164
+shi	试	148
+shi	世	132
+shi	视	120
+shou	手	260
+shou	受	244
+shou	收	228
+shou	首	212
+shou	守	196
+shou	寿	180
+shu	书	260
+shu	数	244
+shu	树	228
+shu	熟	212
+shu	输	196
+shu	鼠	180
+shu	署	164
+shua	刷	260
+shua	耍	244
+shuai	帅	260
+shuai	摔	244
+shuai	衰	228
+shuai	甩	212
+shuan	拴	260
+shuang	双	260
+shuang	爽	244
+shuang	霜	228
+shui	水	260
+shui	睡	244
+shui	谁	228
+shui	税	212
+shun	顺	260
+shun	瞬	244
+shuo	说	260
+shuo	硕	244
+shuo	朔	228
+si	四	260
+si	司	244
+si	思	228
+si	死	212
+si	私	196
+si	丝	180
+song	送	260
+song	松	244
+song	宋	228
+song	颂	212
+sou	搜	260
+sou	艘	244
+su	速	260
+su	素	244
+su	诉	228
+su	苏	212
+su	塑	196
+suan	算	260
+suan	酸	244
+suan	蒜	228
+sui	岁	260
+sui	随	244
+sui	碎	228
+sui	虽	212
+sui	遂	196
+sun	孙	260
+sun	损	244
+sun	笋	228
+suo	所	260
+suo	锁	244
+suo	索	228
+suo	缩	212
+ta	他	260
+ta	她	244
+ta	它	228
+ta	塔	212
+ta	踏	196
+tai	太	260
+tai	台	244
+tai	抬	228
+tai	泰	212
+tai	态	196
+tan	谈	260
+tan	摊	244
+tan	坛	228
+tan	叹	212
+tan	探	196
+tan	碳	180
+tang	汤	260
+tang	唐	244
+tang	糖	228
+tang	堂	212
+tang	躺	196
+tang	烫	180
+tao	桃	260
+tao	逃	244
+tao	套	228
+tao	掏	212
+tao	讨	196
+te	特	260
+teng	疼	260
+teng	腾	244
+teng	藤	228
+ti	体	260
+ti	提	244
+ti	题	228
+ti	踢	212
+ti	替	196
+tian	天	260
+tian	田	244
+tian	添	228
+tian	填	212
+tian	甜	196
+tiao	条	260
+tiao	调	244
+tiao	挑	228
+tiao	跳	212
+tie	铁	260
+tie	贴	244
+tie	帖	228
+ting	听	260
+ting	停	244
+ting	厅	228
+ting	庭	212
+ting	挺	196
+tong	同	260
+tong	通	244
+tong	童	228
+tong	铜	212
+tong	统	196
+tong	痛	180
+tou	头	260
+tou	投	244
+tou	透	228
+tou	偷	212
+tu	图	260
+tu	土	244
+tu	突	228
+tu	兔	212
+tu	途	196
+tu	涂	180
+tuan	团	260
+tui	退	260
+tui	腿	244
+tui	推	228
+tun	吞	260
+tun	屯	244
+tuo	拖	260
+tuo	托	244
+tuo	脱	228
+tuo	妥	212
+tuo	拓	196
+wa	挖	260
+wa	娃	244
+wa	瓦	228
+wa	袜	212
+wai	外	260
+wai	歪	244
+wan	完	260
+wan	万	244
+wan	晚	228
+wan	碗	212
+wan	玩	196
+wan	弯	180
+wang	王	260
+wang	网	244
+wang	往	228
+wang	忘	212
+wang	望	196
+wang	亡	180
+wei	为	260
+wei	未	244
+wei	位	228
+wei	味	212
+wei	卫	196
+wei	委	180
+wei	伟	164
+wei	尾	148
+wen	文	260
+wen	问	244
+wen	温	228
+wen	闻	212
+wen	稳	196
+weng	翁	260
+wo	我	260
+wo	沃	244
+wo	握	228
+wo	窝	212
+wu	无	260
+wu	五	244
+wu	午	228
+wu	物	212
+wu	务	196
+wu	雾	180
+wu	屋	164
+wu	武	148
+xi	西	260
+xi	息	244
+xi	希	228
+xi	洗	212
+xi	系	196
+xi	细	180
+xi	习	164
+xi	吸	148
+xia	下	260
+xia	夏	244
+xia	吓	228
+xia	虾	212
+xia	峡	196
+xian	先	260
+xian	现	244
+xian	线	228
+xian	县	212
+xian	限	196
+xian	显	180
+xian	献	164
+xiang	想	260
+xiang	向	244
+xiang	相	228
+xiang	香	212
+xiang	箱	196
+xiang	乡	180
+xiang	详	164
+xiao	小	260
+xiao	笑	244
+xiao	校	228
+xiao	效	212
+xiao	消	196
+xiao	销	180
+xie	谢	260
+xie	写	244
+xie	鞋	228
+xie	些	212
+xie	协	196
+xie	斜	180
+xin	心	260
+xin	新	244
+xin	信	228
+xin	辛	212
+xin	欣	196
+xin	薪	180
+xing	行	260
+xing	性	244
+xing	形	228
+xing	兴	212
+xing	星	196
+xing	醒	180
+xiong	兄	260
+xiong	凶	244
+xiong	胸	228
+xiong	熊	212
+xiu	修	260
+xiu	休	244
+xiu	秀	228
+xiu	袖	212
+xiu	锈	196
+xu	需	260
+xu	许	244
+xu	须	228
+xu	序	212
+xu	续	196
+xu	虚	180
+xuan	选	260
+xuan	宣	244
+xuan	悬	228
+xuan	旋	212
+xuan	玄	196
+xue	学	260
+xue	雪	244
+xue	血	228
+xue	穴	212
+xun	寻	260
+xun	巡	244
+xun	训	228
+xun	迅	212
+xun	询	196
+ya	呀	260
+ya	压	244
+ya	牙	228
+ya	芽	212
+ya	雅	196
+ya	亚	180
+yan	眼	260
+yan	严	244
+yan	言	228
+yan	演	212
+yan	烟	196
+yan	盐	180
+yan	研	164
+yang	样	260
+yang	阳	244
+yang	养	228
+yang	洋	212
+yang	羊	196
+yang	扬	180
+yao	要	260
+yao	药	244
+yao	摇	228
+yao	腰	212
+yao	咬	196
+yao	邀	180
+ye	也	260
+ye	业	244
+ye	夜	228
+ye	叶	212
+ye	页	196
+ye	野	180
+yi	一	260
+yi	以	244
+yi	已	228
+yi	意	212
+yi	义	196
+yi	医	180
+yi	仪	164
+yi	艺	148
+yin	因	260
+yin	音	244
+yin	银	228
+yin	引	212
+yin	隐	196
+yin	饮	180
+ying	应	260
+ying	英	244
+ying	营	228
+ying	影	212
+ying	硬	196
+ying	赢	180
+yo	哟	260
+yong	用	260
+yong	永	244
+yong	勇	228
+yong	涌	212
+yong	泳	196
+you	有	260
+you	又	244
+you	游	228
+you	油	212
+you	邮	196
+you	友	180
+you	忧	164
+yu	与	260
+yu	于	244
+yu	语	228
+yu	鱼	212
+yu	雨	196
+yu	玉	180
+yu	育	164
+yuan	元	260
+yuan	远	244
+yuan	院	228
+yuan	愿	212
+yuan	源	196
+yuan	园	180
+yuan	圆	164
+yue	月	260
+yue	约	244
+yue	越	228
+yue	乐	212
+yue	岳	196
+yun	云	260
+yun	运	244
+yun	孕	228
+yun	允	212
+yun	晕	196
+za	杂	260
+za	砸	244
+zai	在	260
+zai	再	244
+zai	载	228
+zai	灾	212
+zai	栽	196
+zan	赞	260
+zan	暂	244
+zan	攒	228
+zang	脏	260
+zang	藏	244
+zang	葬	228
+zao	早	260
+zao	造	244
+zao	遭	228
+zao	糟	212
+zao	燥	196
+ze	则	260
+ze	责	244
+ze	择	228
+ze	泽	212
+zei	贼	260
+zen	怎	260
+zeng	增	260
+zeng	赠	244
+zeng	曾	228
+zha	炸	260
+zha	扎	244
+zha	渣	228
+zha	眨	212
+zhai	摘	260
+zhai	宅	244
+zhai	窄	228
+zhai	债	212
+zhan	站	260
+zhan	展	244
+zhan	占	228
+zhan	战	212
+zhan	沾	196
+zhang	长	260
+zhang	张	244
+zhang	章	228
+zhang	涨	212
+zhang	掌	196
+zhang	丈	180
+zhao	找	260
+zhao	照	244
+zhao	招	228
+zhao	朝	212
+zhao	兆	196
+zhe	这	260
+zhe	着	244
+zhe	折	228
+zhe	者	212
+zhe	哲	196
+zhei	这	260
+zhen	真	260
+zhen	针	244
+zhen	珍	228
+zhen	阵	212
+zhen	震	196
+zhen	镇	180
+zheng	正	260
+zheng	政	244
+zheng	证	228
+zheng	整	212
+zheng	争	196
+zheng	征	180
+zhi	知	260
+zhi	直	244
+zhi	之	228
+zhi	只	212
+zhi	支	196
+zhi	织	180
+zhi	职	164
+zhong	中	260
+zhong	重	244
+zhong	种	228
+zhong	众	212
+zhong	终	196
+zhong	钟	180
+zhou	周	260
+zhou	州	244
+zhou	洲	228
+zhou	舟	212
+zhou	皱	196
+zhu	主	260
+zhu	住	244
+zhu	助	228
+zhu	注	212
+zhu	珠	196
+zhu	竹	180
+zhu	筑	164
+zhua	抓	260
+zhuai	拽	260
+zhuan	转	260
+zhuan	专	244
+zhuan	砖	228
+zhuan	赚	212
+zhuang	装	260
+zhuang	壮	244
+zhuang	状	228
+zhuang	撞	212
+zhuang	庄	196
+zhui	追	260
+zhui	坠	244
+zhun	准	260
+zhuo	桌	260
+zhuo	捉	244
+zhuo	酌	228
+zhuo	浊	212
+zi	字	260
+zi	子	244
+zi	自	228
+zi	资	212
+zi	紫	196
+zi	姿	180
+zong	总	260
+zong	宗	244
+zong	综	228
+zong	踪	212
+zou	走	260
+zou	奏	244
+zou	揍	228
+zu	组	260
+zu	足	244
+zu	族	228
+zu	祖	212
+zu	阻	196
+zuan	钻	260
+zui	最	260
+zui	嘴	244
+zui	罪	228
+zui	醉	212
+zun	尊	260
+zun	遵	244
+zuo	做	260
+zuo	作	244
+zuo	坐	228
+zuo	左	212
+zuo	座	196
+ni hao	你好	700
+xie xie	谢谢	700
+zai jian	再见	650
+dui bu qi	对不起	650
+mei guan xi	没关系	650
+qing wen	请问	620
+zao shang hao	早上好	600
+wan shang hao	晚上好	600
+da jia hao	大家好	600
+zen me yang	怎么样	600
+wei shen me	为什么	600
+shi shen me	是什么	600
+zen me ban	怎么办	600
+wo ye bu zhi dao	我也不知道	580
+bu hao yi si	不好意思	580
+bu ke qi	不客气	580
+bu yong xie	不用谢	580
+huan ying guang lin	欢迎光临	560
+da rao yi xia	打扰一下	560
+shao deng yi xia	稍等一下	560
+wo men	我们	560
+ni men	你们	560
+ta men	他们	560
+ta men	她们	540
+ta men	它们	520
+zi ji	自己	560
+da jia	大家	560
+shen me	什么	620
+zen me	怎么	620
+na li	哪里	600
+na ge	哪个	580
+duo shao	多少	580
+shi hou	时候	560
+xian zai	现在	580
+jin tian	今天	600
+ming tian	明天	600
+zuo tian	昨天	580
+jin nian	今年	560
+ming nian	明年	540
+qu nian	去年	540
+zhou mo	周末	540
+zhe ge	这个	620
+na ge	那个	600
+zhe xie	这些	560
+na xie	那些	540
+ru guo	如果	560
+dan shi	但是	560
+yin wei	因为	560
+suo yi	所以	560
+sui ran	虽然	540
+er qie	而且	540
+huo zhe	或者	540
+ran hou	然后	540
+jiu shi	就是	580
+hai shi	还是	560
+yi jing	已经	560
+zheng zai	正在	540
+ke yi	可以	600
+ying gai	应该	560
+bi xu	必须	540
+xu yao	需要	560
+xiang yao	想要	540
+xi huan	喜欢	580
+jue de	觉得	560
+zhi dao	知道	580
+ren wei	认为	520
+xi wang	希望	560
+neng gou	能够	520
+kai shi	开始	560
+jie shu	结束	540
+wan cheng	完成	540
+zhong guo	中国	620
+bei jing	北京	580
+shang hai	上海	580
+guang zhou	广州	540
+shen zhen	深圳	540
+hang zhou	杭州	540
+cheng du	成都	540
+wu han	武汉	520
+nan jing	南京	520
+xi an	西安	520
+chong qing	重庆	520
+shi jie	世界	560
+ren min	人民	540
+zheng fu	政府	520
+gong si	公司	560
+xue xiao	学校	560
+da xue	大学	560
+yi yuan	医院	540
+yin hang	银行	540
+dian nao	电脑	580
+shou ji	手机	600
+wang luo	网络	560
+hu lian wang	互联网	540
+ruan jian	软件	560
+ying jian	硬件	520
+cheng xu	程序	540
+dai ma	代码	560
+shu ju	数据	560
+xi tong	系统	560
+wen jian	文件	580
+wen jian jia	文件夹	540
+fu wu qi	服务器	540
+ke hu duan	客户端	520
+liu lan qi	浏览器	540
+shu ju ku	数据库	540
+shi jian	时间	580
+di dian	地点	520
+ren wu	人物	500
+shi qing	事情	560
+wen ti	问题	600
+ban fa	办法	540
+fang fa	方法	560
+yi si	意思	560
+gan jue	感觉	560
+xin qing	心情	540
+sheng huo	生活	560
+gong zuo	工作	580
+xue xi	学习	580
+xiu xi	休息	540
+chi fan	吃饭	580
+shui jiao	睡觉	580
+zou lu	走路	540
+kai che	开车	540
+hui jia	回家	580
+shang ban	上班	560
+xia ban	下班	560
+shang ke	上课	540
+kan shu	看书	540
+xie zi	写字	540
+shuo hua	说话	560
+he shui	喝水	540
+he cha	喝茶	520
+pao bu	跑步	540
+you yong	游泳	520
+lv you	旅游	540
+gou wu	购物	520
+liao tian	聊天	560
+da dian hua	打电话	540
+fa xiao xi	发消息	540
+shang wang	上网	540
+xia zai	下载	560
+shang chuan	上传	540
+an zhuang	安装	560
+xie zai	卸载	520
+da kai	打开	560
+guan bi	关闭	560
+bao cun	保存	560
+shan chu	删除	560
+fu zhi	复制	560
+zhan tie	粘贴	540
+sou suo	搜索	560
+cha zhao	查找	520
+xiu gai	修改	540
+geng xin	更新	540
+ba ba	爸爸	600
+ma ma	妈妈	600
+ye ye	爷爷	580
+nai nai	奶奶	580
+ge ge	哥哥	560
+jie jie	姐姐	560
+di di	弟弟	560
+mei mei	妹妹	560
+er zi	儿子	540
+nv er	女儿	540
+peng you	朋友	600
+tong xue	同学	560
+tong shi	同事	540
+lao shi	老师	580
+xue sheng	学生	560
+yi sheng	医生	540
+lv shi	律师	520
+jing cha	警察	520
+si ji	司机	520
+lao ban	老板	540
+yuan gong	员工	520
+ke hu	客户	540
+yong hu	用户	580
+guan li yuan	管理员	520
+cheng xu yuan	程序员	560
+gong cheng shi	工程师	520
+she ji shi	设计师	520
+ping guo	苹果	560
+xiang jiao	香蕉	520
+xi gua	西瓜	520
+pu tao	葡萄	520
+cao mei	草莓	520
+niu nai	牛奶	540
+ka fei	咖啡	560
+mi fan	米饭	540
+mian tiao	面条	540
+bao zi	包子	520
+jiao zi	饺子	540
+ji dan	鸡蛋	540
+shu cai	蔬菜	520
+shui guo	水果	540
+huo guo	火锅	520
+dan gao	蛋糕	520
+mian bao	面包	520
+zao can	早餐	520
+wu can	午餐	520
+wan can	晚餐	520
+can ting	餐厅	520
+fan dian	饭店	520
+chao shi	超市	540
+tian qi	天气	580
+qing tian	晴天	520
+xia yu	下雨	560
+xia xue	下雪	540
+gua feng	刮风	520
+wen du	温度	540
+shu fu	舒服	540
+nan guo	难过	540
+kai xin	开心	560
+kuai le	快乐	540
+gao xing	高兴	560
+sheng qi	生气	540
+dan xin	担心	540
+jin zhang	紧张	540
+you qu	有趣	540
+ren zhen	认真	540
+zi xi	仔细	520
+cong ming	聪明	540
+piao liang	漂亮	560
+ke ai	可爱	560
+wen rou	温柔	520
+jian dan	简单	560
+fu za	复杂	540
+rong yi	容易	560
+kun nan	困难	540
+pian yi	便宜	540
+hong se	红色	520
+lan se	蓝色	520
+lv se	绿色	520
+huang se	黄色	520
+hei se	黑色	520
+bai se	白色	520
+yan se	颜色	540
+da xiao	大小	520
+duo shao	多少	580
+kuai man	快慢	500
+dong xi	东西	580
+zuo you	左右	540
+qian hou	前后	520
+shang xia	上下	520
+li mian	里面	540
+wai mian	外面	540
+pang bian	旁边	540
+fu jin	附近	540
+zhe li	这里	580
+na li	那里	560
+jian pan	键盘	580
+shu biao	鼠标	560
+ping mu	屏幕	560
+xian shi qi	显示器	520
+da yin ji	打印机	500
+er ji	耳机	540
+yin xiang	音箱	500
+dian chi	电池	520
+ying pan	硬盘	540
+nei cun	内存	540
+xian ka	显卡	520
+mi ma	密码	580
+zhang hao	账号	540
+deng lu	登录	580
+zhu ce	注册	560
+yan zheng ma	验证码	540
+quan xian	权限	520
+an quan	安全	560
+yin si	隐私	540
+bei fen	备份	520
+tong bu	同步	540
+fen xiang	分享	560
+dao chu	导出	540
+dao ru	导入	540
+jie tu	截图	540
+ri li	日历	520
+nao zhong	闹钟	520
+bei wang lu	备忘录	520
+ji shi ben	记事本	520
+ji suan qi	计算器	520
+di tu	地图	540
+dao hang	导航	520
+fan yi	翻译	540
+yi dian	一点	580
+yi bai	一百	560
+yi qian	一千	540
+yi wan	一万	540
+di yi	第一	580
+di er	第二	560
+yi ban	一半	540
+quan bu	全部	560
+suo you	所有	560
+mei ge	每个	560
+qi ta	其他	560
+ling wai	另外	540
+hai you	还有	580
+mei you	没有	620
+bu shi	不是	620
+bu neng	不能	600
+bu hui	不会	600
+bu yao	不要	600
+bu yong	不用	580
+bu hao	不好	580
+bu xing	不行	580
+bu dui	不对	560
+bu qing chu	不清楚	540
+shu ru fa	输入法	700
+shu ru	输入	620
+hou xuan	候选	580
+ci ku	词库	600
+pin yin	拼音	620
+han zi	汉字	600
+zhong wen	中文	600
+ying wen	英文	580
+dan ji	单机	560
+li xian	离线	580
+qing liang	轻量	560
+kai yuan	开源	560
+gou jian	构建	540
+fa bu	发布	540
+ban ben	版本	540
+geng xin ri zhi	更新日志	520
+wo ai	我爱	620
+wo ai ni	我爱你	640
+ai ni	爱你	600
+da jia hao	大家好	620
+zao shang	早上	560
+zhong wu	中午	540
+xia wu	下午	540
+wan shang	晚上	560
+ban ye	半夜	520
+yi nian	一年	560
+yi ge yue	一个月	540
+yi tian	一天	560
+yi fen zhong	一分钟	540
+yi miao zhong	一秒钟	520
+ni zi ji	你自己	540
+wo zi ji	我自己	560
+ta zi ji	他自己	520
+you mei you	有没有	580
+shi bu shi	是不是	580
+hao bu hao	好不好	560
+neng bu neng	能不能	560
+yao bu yao	要不要	560
+qu bu qu	去不去	520
+zen me yang	怎么样	600
+shen me yang	什么样	560
+wei shen me	为什么	620
+mei guan xi	没关系	620
+bu ke qi	不客气	600
+bu yong xie	不用谢	580
+dui bu dui	对不对	540
+xing bu xing	行不行	540
+ke yi ma	可以吗	560
+zen me ban	怎么办	600
+zen me zou	怎么走	540
+duo shao qian	多少钱	560
+ji dian le	几点了	540
+zai na li	在哪里	560
+shen me shi hou	什么时候	580
+yi xia	一下	600
+yi dian	一点	600
+yi qi	一起	580
+yi zhi	一直	560
+yi ding	一定	560
+yi gong	一共	540
+yi yang	一样	560
+yi ban	一般	560
+yi bian	一边	520
+kai shi	开始	580
+jie shu	结束	560
+ji xu	继续	560
+ting zhi	停止	540
+deng dai	等待	540
+zhun bei	准备	560
+jian cha	检查	540
+ce shi	测试	580
+tiao shi	调试	560
+yun xing	运行	560
+bian yi	编译	560
+da bao	打包	540
+bu shu	部署	540
+ti jiao	提交	560
+he bing	合并	540
+fen zhi	分支	540
+cang ku	仓库	560
+ti jiao ji lu	提交记录	520
+gong neng	功能	580
+mo kuai	模块	560
+jie kou	接口	560
+wen dang	文档	560
+shuo ming	说明	560
+bang zhu	帮助	560
+cuo wu	错误	560
+yi chang	异常	540
+xiu fu	修复	560
+you hua	优化	560
+zhi chi	支持	580
+pei zhi	配置	580
+mo ren	默认	560
+zi ding yi	自定义	560
+kuai jie jian	快捷键	540
+she zhi	设置	580
+xuan xiang	选项	560
+jie mian	界面	560
+chuang kou	窗口	560
+an niu	按钮	540
+cai dan	菜单	540
+lie biao	列表	560
+mu lu	目录	560
+lu jing	路径	560
+nei cun	内存	560
+ci pan	磁盘	540
+jin cheng	进程	540
+xian cheng	线程	540
+xing neng	性能	560
+ti ji	体积	540
+qing liang	轻量	580
+kuai su	快速	560
+wen ding	稳定	560
+mian fei	免费	580
+kai yuan	开源	580
+she qu	社区	540
+gong xian	贡献	540
+fan kui	反馈	560
+jian yi	建议	560
+xu qiu	需求	560
+ji hua	计划	560
+mu biao	目标	560
+jie guo	结果	560
+yuan yin	原因	560
+guo cheng	过程	560
+nei rong	内容	560
+xin xi	信息	580
+xiao xi	消息	580
+tong zhi	通知	540
+ti xing	提醒	540
+bei zhu	备注	540
+biao ti	标题	540
+zheng wen	正文	540
+fu jian	附件	520
+tu pian	图片	560
+shi pin	视频	560
+yin pin	音频	540
+wen zi	文字	560
+zi fu	字符	540
+zi fu chuan	字符串	560
+shu zi	数字	560
+zi mu	字母	540
+han zi	汉字	600
+biao dian	标点	520
+kong ge	空格	540
+hui che	回车	540
+shan chu	删除	580
+che xiao	撤销	540
+chong zuo	重做	520
+xuan zhong	选中	540
+fu zhi	复制	580
+jian qie	剪切	540
+zhan tie	粘贴	560
+quan xuan	全选	540
+cha zhao	查找	560
+ti huan	替换	560
+pai xu	排序	540
+shai xuan	筛选	540
+tong ji	统计	540
+ji suan	计算	560
+zhuan huan	转换	560
+dao ru	导入	580
+dao chu	导出	580
+tong bu	同步	560
+bei fen	备份	560
+hui fu	恢复	560
+qing li	清理	540
+an zhuang	安装	580
+xie zai	卸载	540
+sheng ji	升级	560
+qi dong	启动	560
+tui chu	退出	560
+chong qi	重启	540
+shou ji	手机	620
+dian nao	电脑	620
+ping ban	平板	540
+jian pan	键盘	600
+chu mo	触摸	540
+ping mu	屏幕	580
+xi tong	系统	600
+ping guo	苹果	580
+wei ruan	微软	540
+an zhuo	安卓	560
+shou ji duan	手机端	520
+zhuo mian duan	桌面端	520
+kua ping tai	跨平台	560
+ke hu duan	客户端	560
+fu wu duan	服务端	540
+ben di	本地	580
+yun duan	云端	540
+lian wang	联网	540
+li xian	离线	600
+yin si	隐私	560
+an quan	安全	580
+jia mi	加密	540
+jie mi	解密	520
+mi ma	密码	600
+quan xian	权限	560
+deng lu	登录	600
+zhu ce	注册	580
+zhang hao	账号	580

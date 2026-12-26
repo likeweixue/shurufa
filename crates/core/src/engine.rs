@@ -1,0 +1,426 @@
+//! 输入状态机与候选词排序。
+
+use std::path::{Path, PathBuf};
+
+use crate::config::Config;
+use crate::dict::{Dictionary, Entry};
+use crate::pinyin::{canonical, normalize_input};
+
+/// 一个候选词。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Candidate {
+    pub text: String,
+    pub pinyin: String,
+    /// 词条自身权重（词频）。
+    pub weight: f64,
+    /// 本次输入的匹配得分（仅用于排序）。
+    pub score: f64,
+    pub is_user: bool,
+}
+
+/// 输入法对单个按键的响应。
+#[derive(Clone, Debug, PartialEq)]
+pub enum FeedResult {
+    /// 仍在拼写中，附当前页候选。
+    Composing(Vec<Candidate>),
+    /// 直接上屏的文本（英文、标点或拼音串原样输出）。
+    Commit(String),
+}
+
+/// 输入法引擎实例（单实例对应一个输入会话，纯本地、无网络）。
+pub struct Engine {
+    dict: Dictionary,
+    config: Config,
+    data_dir: PathBuf,
+    buffer: String,
+    matches: Vec<Candidate>,
+    page: usize,
+    dirty: bool,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Engine {
+    /// 使用默认本地数据目录创建引擎。
+    pub fn new() -> Self {
+        Self::with_data_dir(default_data_dir()).expect("failed to initialize engine")
+    }
+
+    /// 使用指定数据目录创建引擎，便于测试、便携模式或平台沙盒。
+    pub fn with_data_dir(data_dir: impl AsRef<Path>) -> std::io::Result<Self> {
+        let data_dir = data_dir.as_ref().to_path_buf();
+        let config = Config::load(&data_dir.join("config.toml"));
+        let dict = Dictionary::with_user_file(&data_dir.join("user_dict.txt"))?;
+        let mut engine = Self {
+            dict,
+            config,
+            data_dir,
+            buffer: String::new(),
+            matches: Vec::new(),
+            page: 0,
+            dirty: false,
+        };
+        engine.recompute();
+        Ok(engine)
+    }
+
+    /// 输入一个字符；若不是拼音字母则连同当前拼音缓冲一起原样上屏。
+    pub fn feed(&mut self, ch: char) -> FeedResult {
+        if self.config.english_mode || !is_pinyin_key(ch) {
+            let mut raw = std::mem::take(&mut self.buffer);
+            raw.push(ch);
+            self.clear();
+            return FeedResult::Commit(raw);
+        }
+        if ch == '\'' || ch == '-' {
+            // 音节分隔符：仅在已有输入时忽略
+            if !self.buffer.is_empty() {
+                return FeedResult::Composing(self.page_candidates());
+            }
+            return FeedResult::Commit(ch.to_string());
+        }
+        self.buffer.push(ch.to_ascii_lowercase());
+        self.recompute();
+        FeedResult::Composing(self.page_candidates())
+    }
+
+    /// 退格：删除拼音缓冲最后一个字符。
+    pub fn backspace(&mut self) -> Vec<Candidate> {
+        self.buffer.pop();
+        self.recompute();
+        self.page_candidates()
+    }
+
+    /// 清空当前拼音缓冲。
+    pub fn clear(&mut self) {
+        self.buffer.clear();
+        self.matches.clear();
+        self.page = 0;
+    }
+
+    /// 当前拼写串（未归一化，保留原始输入）。
+    pub fn buffer(&self) -> &str {
+        &self.buffer
+    }
+
+    /// 是否处于拼写状态。
+    pub fn is_composing(&self) -> bool {
+        !self.buffer.is_empty()
+    }
+
+    /// 全部候选（跨页）。
+    pub fn all_candidates(&self) -> &[Candidate] {
+        &self.matches
+    }
+
+    /// 当前页候选。
+    pub fn page_candidates(&self) -> Vec<Candidate> {
+        let size = self.config.page_size.max(1);
+        let start = self.page * size;
+        if start >= self.matches.len() {
+            return Vec::new();
+        }
+        self.matches[start..(start + size).min(self.matches.len())].to_vec()
+    }
+
+    pub fn page(&self) -> usize {
+        self.page
+    }
+
+    pub fn page_count(&self) -> usize {
+        let size = self.config.page_size.max(1);
+        self.matches.len().div_ceil(size)
+    }
+
+    /// 翻页，返回新页候选。
+    pub fn flip_page(&mut self, delta: i32) -> Vec<Candidate> {
+        let count = self.page_count() as i32;
+        if count <= 0 {
+            return Vec::new();
+        }
+        self.page = (self.page as i32 + delta).clamp(0, count - 1) as usize;
+        self.page_candidates()
+    }
+
+    /// 选择当前页第 `index` 个候选（0-based），自动学习并结束本次拼写。
+    pub fn select(&mut self, index: usize) -> Option<String> {
+        let cand = self.page_candidates().get(index)?.clone();
+        if self.config.auto_learn {
+            self.dirty |= self.dict.learn(&cand.text);
+        }
+        self.clear();
+        Some(cand.text)
+    }
+
+    /// 放弃拼写，把当前拼音缓冲原样上屏。
+    pub fn commit_raw(&mut self) -> String {
+        std::mem::take(&mut self.buffer)
+    }
+
+    /// 添加一个用户词（如 `add_word("输入法", "shurufa")`），并立即保存。
+    pub fn add_word(&mut self, word: &str, pinyin: &str) -> Result<(), String> {
+        self.dict.add_word(word, pinyin, 800.0)?;
+        self.dirty = true;
+        self.save().map_err(|e| e.to_string())?;
+        self.recompute();
+        Ok(())
+    }
+
+    /// 导入外部文本词库（不落盘，可随后调用 `save` 持久化用户词）。
+    pub fn import_dict(&mut self, text: &str) -> usize {
+        let n = self.dict.import_text(text, true);
+        self.dirty |= n > 0;
+        self.recompute();
+        n
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    pub fn set_config(&mut self, config: Config) {
+        self.config = config;
+        let _ = self.config.save(&self.data_dir.join("config.toml"));
+        self.recompute();
+    }
+
+    pub fn dictionary(&self) -> &Dictionary {
+        &self.dict
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    /// 将用户词库同步写入本地磁盘。
+    pub fn save(&mut self) -> std::io::Result<()> {
+        if self.dirty {
+            self.dict.save_user_file(&self.data_dir.join("user_dict.txt"))?;
+            self.dirty = false;
+        }
+        Ok(())
+    }
+
+    fn recompute(&mut self) {
+        self.page = 0;
+        if self.buffer.is_empty() {
+            self.matches.clear();
+            return;
+        }
+        let query = normalize_input(&self.buffer);
+        let fuzzy = self.config.fuzzy_pinyin;
+        let mut scored: Vec<Candidate> = self
+            .dict
+            .entries()
+            .iter()
+            .filter_map(|entry| {
+                let score = match_score(&query, entry, fuzzy)?;
+                Some(Candidate {
+                    text: entry.word.clone(),
+                    pinyin: entry.pinyin(),
+                    weight: entry.weight,
+                    score,
+                    is_user: entry.user,
+                })
+            })
+            .collect();
+        scored.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(b.weight.total_cmp(&a.weight))
+                .then(a.text.cmp(&b.text))
+        });
+        scored.truncate(200);
+        self.matches = scored;
+    }
+}
+
+/// 计算输入串与词条拼音的最优匹配得分；`None` 表示不匹配。
+///
+/// 使用动态规划按音节顺序消费输入：每个音节可以全拼匹配（高分）或仅匹配首字母（简拼，低分）；
+/// 允许输入只覆盖词条的前若干个音节（前缀匹配），方便长词 incremental 输入。
+fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
+    let qb = query.as_bytes();
+    let n = entry.syllables.len();
+    if n == 0 || n > 8 || qb.is_empty() || query.len() > 64 {
+        return None;
+    }
+    let width = query.len() + 1;
+    let mut best = vec![f64::NEG_INFINITY; (n + 1) * width];
+    best[0] = 0.0;
+
+    for j in 0..n {
+        let syllable = &entry.syllables[j];
+        let initial = syllable.as_bytes()[0] as char;
+        for pos in 0..query.len() {
+            let cur = best[j * width + pos];
+            if cur.is_infinite() {
+                continue;
+            }
+            // 简拼：消耗一个首字母
+            if qb[pos] as char == initial {
+                let next = (j + 1) * width + pos + 1;
+                best[next] = best[next].max(cur + 5.0);
+            }
+            // 全拼：优先精确匹配整个音节
+            if query[pos..].starts_with(syllable) {
+                let next = (j + 1) * width + pos + syllable.len();
+                best[next] = best[next].max(cur + 14.0);
+            }
+            // 模糊音允许长度差 1（如 zh/z、ch/c、sh/s）或同长韵母折叠（ing/in）
+            if fuzzy {
+                for len in [syllable.len().saturating_sub(1), syllable.len() + 1] {
+                    if len == 0 || len == syllable.len() || pos + len > query.len() {
+                        continue;
+                    }
+                    let seg = &query[pos..pos + len];
+                    if crate::pinyin::is_syllable(seg)
+                        && canonical(seg, true) == canonical(syllable, true)
+                    {
+                        let next = (j + 1) * width + pos + len;
+                        best[next] = best[next].max(cur + 9.0);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut top = f64::NEG_INFINITY;
+    for j in 1..=n {
+        for pos in 1..=query.len() {
+            // 输入还有超过 3 个字符未消费时，不作为候选（避免前缀噪声）
+            if query.len() - pos > 3 {
+                continue;
+            }
+            let score = best[j * width + pos];
+            if score.is_infinite() {
+                continue;
+            }
+            let full_word = j == n;
+            let full_input = pos == query.len();
+            let coverage = pos as f64 / query.len() as f64;
+            let total = score
+                + j as f64 * 6.0
+                + coverage * 24.0
+                + entry.weight * 0.12 * if full_word { 1.0 } else { 0.35 }
+                + if full_word && full_input { 16.0 } else { 0.0 }
+                + if full_input { 8.0 } else { 0.0 }
+                + if entry.user { 30.0 } else { 0.0 };
+            top = top.max(total);
+        }
+    }
+    if top.is_infinite() {
+        None
+    } else {
+        Some(top)
+    }
+}
+
+fn is_pinyin_key(ch: char) -> bool {
+    ch.is_ascii_lowercase() || ch.is_ascii_uppercase() || ch == '\'' || ch == '-'
+}
+
+/// 默认本地数据目录：优先 `SHURUFA_DATA_DIR`，其次系统配置目录。
+pub fn default_data_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("SHURUFA_DATA_DIR") {
+        if !dir.is_empty() {
+            return PathBuf::from(dir);
+        }
+    }
+    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("shurufa");
+        }
+    }
+    if cfg!(windows) {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            return PathBuf::from(appdata).join("shurufa");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join(".config").join("shurufa");
+    }
+    PathBuf::from(".shurufa")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn isolated_engine() -> Engine {
+        let dir = std::env::temp_dir().join(format!("shurufa_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Engine::with_data_dir(&dir).unwrap()
+    }
+
+    #[test]
+    fn full_pinyin_and_abbr_ranking() {
+        let mut e = isolated_engine();
+        for ch in "nihao".chars() {
+            e.feed(ch);
+        }
+        let cands = e.all_candidates();
+        assert!(!cands.is_empty());
+        assert_eq!(cands[0].text, "你好");
+
+        let mut e2 = isolated_engine();
+        for ch in "nh".chars() {
+            e2.feed(ch);
+        }
+        assert_eq!(e2.all_candidates()[0].text, "你好");
+    }
+
+    #[test]
+    fn single_syllable_and_backspace() {
+        let mut e = isolated_engine();
+        e.feed('n');
+        e.feed('i');
+        assert!(e.all_candidates().iter().any(|c| c.text == "你"));
+        e.backspace();
+        assert_eq!(e.buffer(), "n");
+        assert!(e.all_candidates().iter().any(|c| c.text == "那"));
+    }
+
+    #[test]
+    fn fuzzy_pinyin_matches() {
+        let mut e = isolated_engine();
+        for ch in "zhongguo".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.all_candidates()[0].text, "中国");
+        let mut e2 = isolated_engine();
+        for ch in "zongguo".chars() {
+            e2.feed(ch);
+        }
+        assert_eq!(e2.all_candidates()[0].text, "中国");
+    }
+
+    #[test]
+    fn select_learns_user_word_and_persists() {
+        let dir = std::env::temp_dir().join(format!("shurufa_learn_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut e = Engine::with_data_dir(&dir).unwrap();
+        for ch in "shurufa".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.select(0).as_deref(), Some("输入法"));
+        e.save().unwrap();
+        assert!(dir.join("user_dict.txt").exists());
+
+        let e2 = Engine::with_data_dir(&dir).unwrap();
+        assert!(e2.dictionary().entries().iter().any(|x| x.word == "输入法" && x.user));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn commit_raw_on_non_pinyin() {
+        let mut e = isolated_engine();
+        e.feed('n');
+        assert_eq!(e.feed('!'), FeedResult::Commit("n!".into()));
+        assert!(!e.is_composing());
+    }
+}

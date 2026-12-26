@@ -1,0 +1,22 @@
+# Rust
+/target/
+
+# macOS
+platforms/macos/build/
+*.app
+.DS_Store
+
+# Android
+platforms/android/.gradle/
+platforms/android/local.properties
+platforms/android/build/
+platforms/android/app/build/
+platforms/android/app/src/main/jniLibs/*/*.so
+
+# Windows / iOS
+platforms/windows/target/
+platforms/ios/build/
+
+# 本地运行数据
+.shurufa/
+*.log
