@@ -100,6 +100,7 @@ public static class ShurufaTsf {
             var profiles = (ITfInputProcessorProfiles)Marshal.GetObjectForIUnknown(raw);
             profiles.Register(ref clsid);
             profiles.AddLanguageProfile(ref clsid, 0x0804, ref profile, desc, (uint)desc.Length, null, 0, 0);
+            profiles.EnableLanguageProfile(ref clsid, 0x0804, ref profile, true);
             profiles.EnableLanguageProfileByDefault(ref clsid, 0x0804, ref profile, true);
         } finally {
             Marshal.Release(raw);
@@ -139,7 +140,7 @@ public static class ShurufaTsf {
         CoCreateInstance(ref cProfiles, IntPtr.Zero, 1, ref iProfiles, out raw);
         try {
             var profiles = (ITfInputProcessorProfiles)Marshal.GetObjectForIUnknown(raw);
-            try { profiles.RemoveLanguageProfile(ref clsid, 0x0804, ref profile, 1); } catch { }
+            try { profiles.RemoveLanguageProfile(ref clsid, 0x0804, ref profile); } catch { }
             try { profiles.Unregister(ref clsid); } catch { }
         } finally {
             Marshal.Release(raw);
