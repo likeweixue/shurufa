@@ -209,6 +209,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             ACTIVE_WINDOW.store(ptr::null_mut(), Ordering::Release);
             0
         }
+        crate::tray::WM_TRAY => {
+            crate::tray::handle_message(hwnd, msg, lparam as i32);
+            0
+        }
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
 }
@@ -280,6 +284,13 @@ impl CandidateWindow {
         self.hwnd = hwnd;
         ACTIVE_WINDOW.store(self as *mut Self as *mut c_void, Ordering::Release);
         true
+    }
+
+    /// 确保窗口存在并显示任务栏状态图标。
+    pub fn show_tray(&mut self) {
+        if self.ensure_window() {
+            crate::tray::install(self.hwnd);
+        }
     }
 
     /// 更新候选并定位到输入光标附近。

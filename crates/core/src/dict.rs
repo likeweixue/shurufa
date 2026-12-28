@@ -13,7 +13,10 @@ use std::path::Path;
 
 use crate::pinyin::{is_syllable, normalize_input, split_syllables};
 
-/// 内置基础词库（覆盖全部标准音节的常用字 + 高频词）。
+/// 内置词库：默认轻量版（约 2,200 条）；启用 `full-dict` 时编译完全版（约 6 万条）。
+#[cfg(feature = "full-dict")]
+pub const BUILTIN_DICT: &str = include_str!("../data/builtin_full.txt");
+#[cfg(not(feature = "full-dict"))]
 pub const BUILTIN_DICT: &str = include_str!("../data/builtin.txt");
 
 /// 一条词库记录。

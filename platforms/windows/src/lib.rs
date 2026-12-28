@@ -8,6 +8,10 @@ mod candidate;
 #[cfg(target_os = "windows")]
 mod com;
 #[cfg(target_os = "windows")]
+mod tray;
+#[cfg(target_os = "windows")]
+mod tray_icons;
+#[cfg(target_os = "windows")]
 mod tsf;
 
 use shurufa_core::{Engine, FeedResult};

@@ -671,6 +671,7 @@ impl TextService {
             };
         }
         self.active = true;
+        self.candidate.show_tray();
         ACTIVE_SERVICE.store(self as *mut Self as *mut c_void, Ordering::Release);
         crate::candidate::SELECT_CALLBACK
             .store(TextService::on_candidate_selected as *mut c_void, Ordering::Release);
@@ -678,6 +679,7 @@ impl TextService {
     }
 
     fn deactivate(&mut self) {
+        crate::tray::remove();
         ACTIVE_SERVICE.store(ptr::null_mut(), Ordering::Release);
         crate::candidate::SELECT_CALLBACK.store(ptr::null_mut(), Ordering::Release);
         if let Some(keys) = &self.keystroke_mgr {
@@ -767,6 +769,9 @@ impl TextService {
     }
 
     fn would_eat(&self, vk: u32) -> bool {
+        if crate::tray::is_english() && !self.session.is_composing() {
+            return false;
+        }
         let letter = (VK_A..=VK_Z).contains(&vk);
         if self.session.is_composing() {
             letter
@@ -1201,5 +1206,39 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         crate::com::S_OK
     } else {
         crate::com::S_FALSE
+    }
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn MessageBoxW(hwnd: *mut c_void, text: *const u16, caption: *const u16, flags: u32) -> i32;
+}
+
+pub(crate) fn on_tray_action(cmd: u32) {
+    let base = ACTIVE_SERVICE.load(Ordering::Acquire);
+    if base.is_null() {
+        return;
+    }
+    unsafe {
+        let tsf = &mut *(base as *mut TextService);
+        match cmd {
+            crate::tray::CMD_TOGGLE => {
+                let next = !crate::tray::is_english();
+                crate::tray::set_english(next);
+                if tsf.session.is_composing() {
+                    tsf.session.clear();
+                    tsf.request_edit(EditAction::Cancel);
+                    tsf.candidate.hide();
+                }
+            }
+            crate::tray::CMD_OPEN_DICT => crate::tray::open_dict_dir(),
+            crate::tray::CMD_ABOUT => {
+                let msg = "输入法 v0.2.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
+                let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
+                MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);
+            }
+            _ => {}
+        }
     }
 }

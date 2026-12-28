@@ -1,0 +1,23 @@
+[package]
+name = "shurufa-installer"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["WorkBuddy", "likeweixue"]
+repository = "https://github.com/likeweixue/shurufa"
+description = "输入法 Windows 原生安装与卸载程序"
+
+[[bin]]
+name = "shurufa-setup"
+path = "src/main.rs"
+
+[features]
+default = []
+full-dict = []
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

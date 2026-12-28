@@ -28,10 +28,10 @@
 
 | 模块 | 路径 | 说明 |
 | --- | --- | --- |
-| 核心引擎 | `crates/core` | 纯 Rust，含 411 个标准音节、2200+ 内置词条、C FFI |
+| 核心引擎 | `crates/core` | 纯 Rust，411 个标准音节；轻量版 2,200+ 词条 / 完全版 60,000+ 词条（`full-dict`），C FFI |
 | 命令行工具 | `crates/cli` | 候选查询、模拟输入、用户词与词库管理 |
 | macOS 宿主 | `platforms/macos` | InputMethodKit 插件，Swift 直接链接静态库 |
-| Windows 宿主 | `platforms/windows` | 原生 TSF COM 文本服务 + 圆角候选栏 + 一键安装/卸载/诊断脚本 |
+| Windows 宿主 | `platforms/windows` | 原生 TSF COM 文本服务 + 圆角候选栏 + 任务栏状态图标 + 原生 exe 安装/卸载程序 |
 | Android 宿主 | `platforms/android` | Kotlin `InputMethodService` + JNI 适配层 |
 | iOS 宿主 | `platforms/ios` | Swift 自定义键盘扩展 + 核心静态库构建脚本 |
 | 自动构建 | `.github/workflows` | CI 多平台测试构建；打 `v*` tag 自动发 Release |
@@ -43,7 +43,7 @@
 | 命令行 / 核心库 | 可用 | 全拼、简拼、混合输入、模糊音、自动学习均已通过单元测试 |
 | macOS | 可编译、可安装 | 静态链接的自包含 `输入法.app`，本地与 CI 均构建通过；系统设置中启用即可 |
 | Android | 可安装 | Kotlin IME + JNI + Gradle，CI 自动构建 arm64-v8a APK |
-| Windows | 可安装 | 原生 TSF 输入法（编码内联显示 + 黑色圆角候选栏），`shurufa-windows.zip` 解压后双击 `安装输入法.bat` 即可 |
+| Windows | 可安装 | 原生 TSF 输入法（内联编码 + 黑色圆角候选栏 + 任务栏状态图标），双击 exe 图形安装程序即可，支持「应用和功能」干净卸载 |
 | iOS | 源码就绪 | 自定义键盘扩展源码；受系统限制需 Xcode 打包签名，无法替代系统输入法 |
 
 > iOS 系统不允许第三方安装系统级输入法，只能提供在指定 App 内手动切换的自定义键盘；这不是实现问题，而是平台限制。
@@ -96,20 +96,30 @@ rustup target add aarch64-linux-android
 
 ### Windows 安装
 
-从 Release 下载 **`shurufa-windows.zip`**（不要下 `shurufa-cli-windows-x64.zip`，那是命令行工具），解压后**双击 `install.bat`**（或 `安装输入法.bat`）。
-脚本会自动请求管理员权限，完成 HKLM 的 COM/TSF 注册，并把「输入法」加入当前用户的语言列表。
+从 Release 下载 **exe 安装程序**（不要下 `shurufa-cli-windows-x64.zip`，那是命令行工具）：
+
+| 安装包 | 词库 | 说明 |
+| --- | --- | --- |
+| `shurufa-setup-lite.exe` | 轻量版 · 约 2,200 条 | 约 500KB，装完即用 |
+| `shurufa-setup-full.exe` | 完全版 · 约 60,000 条 | 约 1.5MB，覆盖常见词与专业词汇 |
+
+双击后按三步向导操作：介绍 → MIT 许可证（直接下一步，无需勾选同意）→ 选择安装位置 → 安装；程序会自动请求管理员权限完成系统注册。
 
 - 装好后按 `Win + 空格` 切换到「中文(简体，中国) → 输入法」；若列表未立即刷新，注销并重新登录一次
 - 输入拼音：编码内联显示在光标处，下方弹出黑色圆角候选栏（首候选绿色高亮）
+- 任务栏右下角显示白色方块状态图标（中文「中」/ 英文「A」），左键点击可切换中英文、打开本地词库目录、查看关于
 - `Space` / `1-9` 选词、`Enter` 上屏原始拼音、`Backspace` 退格、`Esc` 取消
-- 卸载：双击 `uninstall.bat`；排查问题：双击 `check.bat` 查看注册状态
+- **卸载**：到「设置 → 应用 → 安装的应用」中卸载「输入法」，或双击安装目录下的 `uninstall.exe`；无后台常驻进程、无残留服务
 
 自行构建：
 
 ```powershell
 .\platforms\windows\build.ps1
-# 产物：target/release/shurufa-windows.zip（含 DLL 与安装/卸载/诊断脚本）
+# 产物：platforms/windows/target/release/shurufa-setup-lite.exe 与 shurufa-setup-full.exe
+# 同时生成脚本版 dist/（install.bat / uninstall.bat / check.bat）供高级用户使用
 ```
+
+完全版词库可用 `scripts/build_full_dict.py` 从 MIT 许可的 jieba 词频表与 pypinyin 重新生成。
 
 ## 词库与本地数据
 
