@@ -209,9 +209,17 @@ fn register_com_and_tsf(dll_path: &Path, add: bool) -> Result<(), String> {
         win::CoUninitialize();
     }
 
-    // 把 TIP 加入/移出当前用户的输入法列表
+    // 把 TIP 加入/移出当前用户的输入法列表（动态加载 input.dll）
     unsafe {
-        win::InstallLayoutOrTip(win::wide(TIP_ID).as_ptr(), if add { 0 } else { 1 });
+        let lib = win::LoadLibraryW(win::wide("input.dll").as_ptr());
+        if lib != 0 {
+            let proc = win::GetProcAddress(lib, b"InstallLayoutOrTip\0".as_ptr());
+            if proc != 0 {
+                let f: win::InstallLayoutOrTipFn = std::mem::transmute(proc);
+                f(win::wide(TIP_ID).as_ptr(), if add { 0 } else { 1 });
+            }
+            win::FreeLibrary(lib);
+        }
     }
 
     if !add {

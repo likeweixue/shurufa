@@ -951,6 +951,7 @@ unsafe extern "system" fn release(this: *mut c_void) -> ULONG {
     owner.ref_count -= 1;
     let count = owner.ref_count;
     if count == 0 {
+        crate::tray::remove();
         ACTIVE_SERVICE.store(ptr::null_mut(), Ordering::Release);
         OBJECT_COUNT.fetch_sub(1, Ordering::AcqRel);
         drop(Box::from_raw(owner));

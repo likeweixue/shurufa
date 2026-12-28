@@ -52,8 +52,8 @@ struct NotifyIconDataW {
     u_version: u32,
     sz_info_title: [u16; 64],
     dw_info_flags: u32,
-    h_balloon_icon: isize,
     guid_item: crate::com::Guid,
+    h_balloon_icon: isize,
 }
 
 #[link(name = "user32")]
@@ -143,8 +143,8 @@ fn notify_data(hwnd: HWND, english: bool) -> NotifyIconDataW {
         u_version: 0,
         sz_info_title: [0; 64],
         dw_info_flags: 0,
-        h_balloon_icon: 0,
         guid_item: crate::com::Guid::parse("00000000-0000-0000-0000-000000000000"),
+        h_balloon_icon: 0,
     }
 }
 

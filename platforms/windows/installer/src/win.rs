@@ -320,6 +320,9 @@ extern "system" {
 #[link(name = "kernel32")]
 extern "system" {
     pub fn CloseHandle(handle: HANDLE) -> i32;
+    pub fn LoadLibraryW(name: *const u16) -> HANDLE;
+    pub fn GetProcAddress(module: HANDLE, name: *const u8) -> isize;
+    pub fn FreeLibrary(module: HANDLE) -> i32;
 }
 
 #[link(name = "ole32")]
@@ -335,10 +338,8 @@ extern "system" {
     ) -> i32;
 }
 
-#[link(name = "input.dll")]
-extern "system" {
-    pub fn InstallLayoutOrTip(psz: *const u16, flags: u32) -> i32;
-}
+/// input.dll 无公开导入库，需通过 LoadLibraryW / GetProcAddress 动态调用。
+pub type InstallLayoutOrTipFn = unsafe extern "system" fn(*const u16, u32) -> i32;
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq)]
