@@ -342,7 +342,7 @@ extern "system" {
 pub type InstallLayoutOrTipFn = unsafe extern "system" fn(*const u16, u32) -> i32;
 
 #[repr(C)]
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Guid {
     pub data1: u32,
     pub data2: u16,
@@ -351,10 +351,16 @@ pub struct Guid {
 }
 
 impl Guid {
+    /// 兼容 `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` 与带花括号的 `{XXXX...}` 两种写法。
+    /// 注册表路径与 TIP_ID 需要花括号形式，COM 接口需要裸 GUID 字节，二者必须解析一致。
     pub fn parse(s: &str) -> Self {
+        let s = s.trim().trim_start_matches('{').trim_end_matches('}');
         let b = s.as_bytes();
+        debug_assert_eq!(b.len(), 36, "GUID 格式不合法: {s}");
         let hex = |i: usize| -> u8 {
-            let c = b[i];
+            let Some(&c) = b.get(i) else {
+                return 0;
+            };
             match c {
                 b'0'..=b'9' => c - b'0',
                 b'a'..=b'f' => c - b'a' + 10,
@@ -394,5 +400,25 @@ impl Guid {
             data3: u16_at(14),
             data4: d4,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Guid;
+
+    #[test]
+    fn guid_parse_accepts_braces() {
+        let plain = Guid::parse("B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02");
+        let braced = Guid::parse("{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}");
+        assert_eq!(plain, braced);
+        assert_eq!(plain.data1, 0xB7A4_E2C1);
+        assert_eq!(plain.data2, 0x9D3F);
+        assert_eq!(plain.data3, 0x4E58);
+        assert_eq!(plain.data4, [0x8A, 0x21, 0x6F, 0x1C, 0x4D, 0x9B, 0x7E, 0x02]);
+        assert_eq!(
+            Guid::parse("{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}").data1,
+            0x3C8F_1A56
+        );
     }
 }

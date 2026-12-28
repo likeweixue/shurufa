@@ -1281,7 +1281,7 @@ pub(crate) fn on_tray_action(cmd: u32) {
                 crate::statusbar::set_cn_punct(!crate::statusbar::is_cn_punct());
             }
             crate::tray::CMD_ABOUT => {
-                let msg = "输入法 v0.2.1\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let msg = "输入法 v0.2.2\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
                 let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
                 let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
                 MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);

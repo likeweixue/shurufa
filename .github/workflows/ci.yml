@@ -49,6 +49,11 @@ jobs:
         run: |
           cargo test --manifest-path platforms/windows/Cargo.toml
           cargo build --release --manifest-path platforms/windows/Cargo.toml
+      - name: 安装程序单元测试（GUID 解析等）
+        shell: pwsh
+        run: |
+          $env:SHURUFA_DLL_PATH = (Resolve-Path './platforms/windows/src/tsf.rs').Path
+          cargo test --manifest-path platforms/windows/installer/Cargo.toml
       - name: 验证安装/卸载脚本与打包
         shell: pwsh
         run: |
@@ -58,8 +63,16 @@ jobs:
             if ($errors.Count -gt 0) { throw "$f 语法错误: $($errors[0].Message)" }
           }
           ./platforms/windows/build.ps1
+          # 1. 真机验证 exe 图形安装程序的注册路径（静默模式，不弹界面）
+          $setup = (Resolve-Path './platforms/windows/target/release/shurufa-setup-lite.exe').Path
+          $p = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "exe 静默安装失败，详见 $env:TEMP\shurufa-setup-silent.log" }
+          ./platforms/windows/dist/check.ps1 -Strict
+          $p = Start-Process -FilePath $setup -ArgumentList '--silent','--uninstall' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'exe 静默卸载失败' }
+          # 2. 验证传统脚本分发路径
           ./platforms/windows/dist/install.ps1
-          ./platforms/windows/dist/check.ps1
+          ./platforms/windows/dist/check.ps1 -Strict
           ./platforms/windows/dist/uninstall.ps1
       - uses: actions/upload-artifact@v4
         with:

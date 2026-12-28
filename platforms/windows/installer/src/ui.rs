@@ -41,7 +41,6 @@ struct State {
     step: u8, // 0=介绍 1=许可 2=位置 3=安装中 4=完成 5=卸载确认 6=卸载中 7=卸载完成
     uninstall_mode: bool,
     buttons: Vec<Button>,
-    edit_license: HWND,
     edit_path: HWND,
     font_title: win::HFONT,
     font_head: win::HFONT,
@@ -98,6 +97,9 @@ fn text(
 ) {
     unsafe {
         win::SelectObject(hdc, font);
+        // 必须用透明背景：否则 DrawText 会以默认白色填充文字矩形，
+        // 造成文字后面一层白底、绿色按钮上的白字完全看不见。
+        win::SetBkMode(hdc, win::TRANSPARENT);
         win::SetTextColor(hdc, color);
         let mut rc = r;
         let w = win::wide(s);
@@ -113,19 +115,14 @@ fn fill(hdc: win::HDC, r: win::Rect, color: u32) {
     }
 }
 
-fn default_install_dir() -> String {
+pub(crate) fn default_install_dir() -> String {
     let program_files = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
     format!("{program_files}\\Shurufa")
 }
 
 unsafe fn sync_controls(st: &State) {
-    let show_license = (!st.uninstall_mode && st.step == 1) as i32;
     let show_path = (!st.uninstall_mode && st.step == 2) as i32;
-    win::ShowWindow(st.edit_license, if show_license != 0 { 1 } else { 0 });
     win::ShowWindow(st.edit_path, if show_path != 0 { 1 } else { 0 });
-    if show_license != 0 {
-        win::SetWindowPos(st.edit_license, -1, 36, 178, W - 72, 198, 0x0010);
-    }
     if show_path != 0 {
         win::SetWindowPos(st.edit_path, -1, 36, 226, W - 150, 36, 0x0010);
     }
@@ -264,6 +261,15 @@ unsafe fn paint(hwnd: HWND) {
             }
             1 => {
                 text(hdc, "MIT 许可证", rect(36, 150, W - 36, 176), st.font_head, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
+                // 许可证正文直接绘在白色面板上：无控件背景、无边框、无滚动条。
+                text(
+                    hdc,
+                    include_str!("../../../../LICENSE"),
+                    rect(36, 184, W - 36, 376),
+                    st.font_small,
+                    C_TEXT,
+                    win::DT_LEFT | win::DT_WORDBREAK,
+                );
                 text(hdc, "无需勾选同意，直接点击「下一步」继续。", rect(36, 384, W - 36, 408), st.font_small, C_MUTED, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
             }
             2 => {
@@ -498,7 +504,6 @@ pub fn run(
         step: if uninstall_mode { 5 } else { 0 },
         uninstall_mode,
         buttons: Vec::new(),
-        edit_license: 0,
         edit_path: 0,
         font_title: font(28, win::FW_SEMIBOLD),
         font_head: font(18, win::FW_SEMIBOLD),
@@ -550,19 +555,6 @@ pub fn run(
         if hwnd == 0 {
             return;
         }
-
-        // MIT 许可证只读框
-        let license = include_str!("../../../../LICENSE");
-        st.edit_license = win::CreateWindowExW(
-            0,
-            win::wide("EDIT").as_ptr(),
-            std::ptr::null(),
-            win::WS_CHILD | win::WS_VSCROLL | win::ES_MULTILINE | win::ES_READONLY | win::WS_BORDER,
-            36, 178, W - 72, 198,
-            hwnd, 0, 0, std::ptr::null_mut(),
-        );
-        win::SendMessageW(st.edit_license, win::WM_SETFONT, st.font_small as usize, 1);
-        win::SetWindowTextW(st.edit_license, win::wide(license).as_ptr());
 
         // 安装位置输入框
         st.edit_path = win::CreateWindowExW(

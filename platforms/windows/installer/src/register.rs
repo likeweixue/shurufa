@@ -246,6 +246,9 @@ pub fn install(dll_bytes: &[u8], self_exe: &Path, target_dir: &Path, version: &s
     fs::write(&dll_path, dll_bytes).map_err(|e| format!("写入核心 DLL 失败：{e}"))?;
     fs::copy(self_exe, &uninstall_exe).map_err(|e| format!("写入卸载程序失败：{e}"))?;
 
+    // 先清理一次旧注册（含旧版本可能残留的错误 GUID 项），再按正确的 CLSID 重新注册，
+    // 保证重复安装 / 覆盖安装是幂等的。
+    register_com_and_tsf(&dll_path, false)?;
     register_com_and_tsf(&dll_path, true)?;
 
     let key = reg_create(UNINSTALL_KEY)?;

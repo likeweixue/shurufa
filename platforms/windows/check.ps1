@@ -1,4 +1,5 @@
 ﻿# 输入法 · Windows 安装状态诊断
+param([switch]$Strict)
 $ErrorActionPreference = 'Continue'
 $clsid = '{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}'
 $profile = '{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}'
@@ -24,3 +25,15 @@ Write-Host ("用户启用列表  : {0}  [{1}]" -f $userTips, $(if ($userTips) { 
 Write-Host ''
 Write-Host '若上述项目均为 OK，但 Win+空格 仍看不到：注销并重新登录一次。'
 Write-Host '若 TSF 配置缺失：请以管理员身份重新运行 安装输入法.bat。'
+
+# -Strict 供 CI 使用：任一检查项缺失即抛错，避免"只打印不把关"。
+if ($Strict) {
+    $missing = @()
+    if (-not (Test-Path $dll)) { $missing += 'DLL 文件' }
+    if ($comPath -ne $dll) { $missing += 'COM 注册' }
+    if (-not (Test-Path $tips)) { $missing += 'TSF 配置' }
+    if (-not (Test-Path $cat)) { $missing += '键盘类别' }
+    if (-not $userTips) { $missing += '用户启用列表' }
+    if ($missing.Count -gt 0) { throw "安装诊断未通过：$($missing -join '、')" }
+    Write-Host '=== 严格检查通过：全部项目 OK ==='
+}
