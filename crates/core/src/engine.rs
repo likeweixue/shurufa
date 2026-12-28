@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::Config;
+use crate::config::{Config, PinyinScheme};
 use crate::dict::{Dictionary, Entry};
 use crate::pinyin::{canonical, normalize_input};
 
@@ -182,6 +182,18 @@ impl Engine {
         &self.config
     }
 
+    /// 从磁盘重新读取配置（不回写文件，便于宿主做无副作用的热更新）。
+    /// 返回是否发生变化。
+    pub fn reload_config(&mut self) -> bool {
+        let cfg = Config::load(&self.data_dir.join("config.toml"));
+        if cfg == self.config {
+            return false;
+        }
+        self.config = cfg;
+        self.recompute();
+        true
+    }
+
     pub fn set_config(&mut self, config: Config) {
         self.config = config;
         let _ = self.config.save(&self.data_dir.join("config.toml"));
@@ -211,13 +223,30 @@ impl Engine {
             self.matches.clear();
             return;
         }
-        let query = normalize_input(&self.buffer);
+        let normalized = normalize_input(&self.buffer);
+        let query = match self.config.scheme {
+            PinyinScheme::Quanpin => normalized,
+            PinyinScheme::Shuangpin => crate::shuangpin::decode(&normalized),
+        };
+        if query.is_empty() || query.len() > 64 {
+            self.matches.clear();
+            return;
+        }
         let fuzzy = self.config.fuzzy_pinyin;
-        let mut scored: Vec<Candidate> = self
-            .dict
-            .entries()
+        let first = query.chars().next().unwrap_or('\0');
+        // 只扫描首字母相关的词条桶（模糊音 n/l 互通时补一桶），
+        // 完全版 6 万条下把每次按键的比较量压缩到约 1/20。
+        let mut buckets: Vec<&[usize]> = Vec::with_capacity(2);
+        buckets.push(self.dict.initial_bucket(first));
+        if fuzzy && (first == 'n' || first == 'l') {
+            buckets.push(self.dict.initial_bucket(if first == 'n' { 'l' } else { 'n' }));
+        }
+        let entries = self.dict.entries();
+        let mut scored: Vec<Candidate> = buckets
             .iter()
-            .filter_map(|entry| {
+            .flat_map(|bucket| bucket.iter().copied())
+            .filter_map(|idx| {
+                let entry = &entries[idx];
                 let score = match_score(&query, entry, fuzzy)?;
                 Some(Candidate {
                     text: entry.word.clone(),
@@ -250,11 +279,15 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
         return None;
     }
     let width = query.len() + 1;
-    let mut best = vec![f64::NEG_INFINITY; (n + 1) * width];
+    // 固定栈上 DP 表，避免每次按键对上万词条各做一次堆分配。
+    const MAX_SYLLABLES: usize = 8;
+    const MAX_QUERY: usize = 64;
+    let mut best = [f64::NEG_INFINITY; (MAX_SYLLABLES + 1) * (MAX_QUERY + 1)];
     best[0] = 0.0;
 
     for j in 0..n {
         let syllable = &entry.syllables[j];
+        let canonical_syllable = if fuzzy { canonical(syllable, true) } else { String::new() };
         let initial = syllable.as_bytes()[0] as char;
         for pos in 0..query.len() {
             let cur = best[j * width + pos];
@@ -278,8 +311,7 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
                         continue;
                     }
                     let seg = &query[pos..pos + len];
-                    if crate::pinyin::is_syllable(seg)
-                        && canonical(seg, true) == canonical(syllable, true)
+                    if crate::pinyin::is_syllable(seg) && canonical(seg, true) == canonical_syllable
                     {
                         let next = (j + 1) * width + pos + len;
                         best[next] = best[next].max(cur + 9.0);
@@ -422,5 +454,35 @@ mod tests {
         e.feed('n');
         assert_eq!(e.feed('!'), FeedResult::Commit("n!".into()));
         assert!(!e.is_composing());
+    }
+
+    #[test]
+    fn shuangpin_feed_matches_quanpin() {
+        let dir = std::env::temp_dir().join(format!("shurufa_sp_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.toml"), "pinyin_scheme = shuangpin\n").unwrap();
+        let mut e = Engine::with_data_dir(&dir).unwrap();
+        for ch in "nihk".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.buffer(), "nihk");
+        assert_eq!(e.all_candidates()[0].text, "你好");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 防止完全版（6 万词条）退回 O(n²) 加载 / 全量 DP 查询导致输入卡顿。
+    #[test]
+    fn dict_load_and_lookup_are_bounded() {
+        let start = std::time::Instant::now();
+        let mut e = isolated_engine();
+        let init = start.elapsed();
+        let start = std::time::Instant::now();
+        for ch in "zhongguorenmin".chars() {
+            e.feed(ch);
+        }
+        let lookups = start.elapsed();
+        assert!(init.as_millis() < 3000, "dict load too slow: {init:?}");
+        assert!(lookups.as_millis() < 2000, "lookups too slow: {lookups:?}");
     }
 }

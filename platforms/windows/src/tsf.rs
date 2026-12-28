@@ -8,8 +8,9 @@
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
-use crate::candidate::{CandidateWindow, Rect};
+use crate::candidate::{CandidateWindow, Rect, CLICK_NEXT_PAGE, CLICK_PREV_PAGE};
 use crate::com::{
     com_iface, Guid, ComInterface, ComPtr, HRESULT, LPARAM, ULONG, WPARAM, E_FAIL, E_INVALIDARG,
     E_NOINTERFACE, E_POINTER, S_OK,
@@ -453,9 +454,19 @@ unsafe fn composition_range(tsf: &TextService) -> Option<ComPtr<ITfRange>> {
     }
 }
 
+/// 取输入光标在屏幕上的矩形。
+///
+/// `ITfContextView` 不是 `ITfContext` 上可 QueryInterface 的接口，
+/// 必须通过 `ITfContext::GetActiveView()` 取得；此前误用 QI 恒失败，
+/// 候选栏因此一直被放在屏幕左上角 (0,0)。
 unsafe fn caret_rect(context: &ComPtr<ITfContext>, ec: u32, range: *mut ITfRange) -> Rect {
     let mut rect = Rect::default();
-    if let Some(view) = context.query_interface::<ITfContextView>() {
+    let mut raw_view: *mut ITfContextView = ptr::null_mut();
+    let hr = ((*(*context.as_ptr()).lp_vtbl).get_active_view)(context.as_ptr(), &mut raw_view);
+    if hr != S_OK || raw_view.is_null() {
+        return rect;
+    }
+    if let Some(view) = ComPtr::from_raw(raw_view) {
         let mut clipped = 0i32;
         let hr = ((*(*view.as_ptr()).lp_vtbl).get_text_ext)(
             view.as_ptr(),
@@ -464,6 +475,7 @@ unsafe fn caret_rect(context: &ComPtr<ITfContext>, ec: u32, range: *mut ITfRange
             &mut rect,
             &mut clipped,
         );
+        // 某些应用（如 Chromium）会给出全 0 或负坐标，交给上层兜底。
         if hr != S_OK || (rect.right == 0 && rect.bottom == 0) {
             return Rect::default();
         }
@@ -618,6 +630,8 @@ pub struct TextService {
     candidate: CandidateWindow,
     last_rect: Rect,
     active: bool,
+    cfg_stamp: u64,
+    last_cfg_check: Instant,
 }
 
 impl TextService {
@@ -641,6 +655,8 @@ impl TextService {
             candidate: CandidateWindow::new(),
             last_rect: Rect::default(),
             active: false,
+            cfg_stamp: 0,
+            last_cfg_check: Instant::now() - Duration::from_millis(500),
         });
         let base = &mut *boxed as *mut Self;
         boxed.tip.owner = base;
@@ -681,6 +697,7 @@ impl TextService {
             };
         }
         self.active = true;
+        self.sync_config();
         self.candidate.show_tray();
         ACTIVE_SERVICE.store(self as *mut Self as *mut c_void, Ordering::Release);
         crate::candidate::SELECT_CALLBACK
@@ -719,7 +736,47 @@ impl TextService {
             return;
         }
         let tsf = &mut *(base as *mut TextService);
-        tsf.commit_index(index);
+        match index {
+            CLICK_PREV_PAGE => tsf.flip_page(-1),
+            CLICK_NEXT_PAGE => tsf.flip_page(1),
+            _ => tsf.commit_index(index),
+        }
+    }
+
+    /// 配置热更新：每 400ms 最多检查一次 config.toml 的修改时间，
+    /// 变更后重载拼音方案/候选数/候选栏样式，无需重启输入法。
+    fn sync_config(&mut self) {
+        if self.last_cfg_check.elapsed() < Duration::from_millis(400) {
+            return;
+        }
+        self.last_cfg_check = Instant::now();
+        let stamp = std::fs::metadata(self.session.config_path())
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        if stamp == self.cfg_stamp {
+            return;
+        }
+        self.cfg_stamp = stamp;
+        self.session.reload_config();
+        self.candidate.set_style(self.session.config().ui_style);
+    }
+
+    /// 用当前会话状态刷新候选栏（样式、编码、页码由候选栏自绘）。
+    fn refresh_candidates(&mut self) {
+        let cands = self.session.candidates();
+        let preedit = self.session.buffer().to_string();
+        let page = self.session.page();
+        let page_count = self.session.page_count();
+        self.candidate
+            .update(&cands, &preedit, self.last_rect, page, page_count);
+    }
+
+    fn flip_page(&mut self, delta: i32) {
+        self.session.flip_page(delta);
+        self.refresh_candidates();
     }
 
     fn commit_index(&mut self, index: usize) {
@@ -825,6 +882,7 @@ impl TextService {
     }
 
     fn process_key(&mut self, pic: *mut ITfContext, vk: u32) -> bool {
+        self.sync_config();
         if !self.would_eat(vk) {
             return false;
         }
@@ -845,13 +903,7 @@ impl TextService {
                 None => {
                     let preedit = self.session.buffer().to_string();
                     if self.request_edit(EditAction::Update(preedit)) {
-                        let cands: Vec<String> = self
-                            .session
-                            .candidates()
-                            .into_iter()
-                            .take(10)
-                            .collect();
-                        self.candidate.update(&cands, self.last_rect);
+                        self.refresh_candidates();
                     }
                 }
                 Some(text) => {
@@ -874,9 +926,7 @@ impl TextService {
                 } else {
                     let preedit = self.session.buffer().to_string();
                     if self.request_edit(EditAction::Update(preedit)) {
-                        let cands: Vec<String> =
-                            self.session.candidates().into_iter().take(10).collect();
-                        self.candidate.update(&cands, self.last_rect);
+                        self.refresh_candidates();
                     }
                 }
             }
@@ -893,8 +943,10 @@ impl TextService {
                 self.candidate.hide();
             }
             VK_1..=VK_9 => self.commit_index((vk - VK_1) as usize),
-            // 方向键吞掉但不处理，避免拼音串被误当作英文上屏
-            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN => {}
+            VK_UP => self.flip_page(-1),
+            VK_DOWN => self.flip_page(1),
+            // 左右方向键吞掉但不处理，避免拼音串被误当作英文上屏
+            VK_LEFT | VK_RIGHT => {}
             _ => return false,
         }
         true
@@ -1260,6 +1312,11 @@ extern "system" {
 }
 
 pub(crate) fn on_tray_action(cmd: u32) {
+    // 设置中心是独立进程，不需要 TSF 已激活。
+    if cmd == crate::tray::CMD_SETTINGS {
+        crate::tray::open_settings();
+        return;
+    }
     let base = ACTIVE_SERVICE.load(Ordering::Acquire);
     if base.is_null() {
         return;
@@ -1281,7 +1338,7 @@ pub(crate) fn on_tray_action(cmd: u32) {
                 crate::statusbar::set_cn_punct(!crate::statusbar::is_cn_punct());
             }
             crate::tray::CMD_ABOUT => {
-                let msg = "输入法 v0.2.2\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let msg = "输入法 v0.3.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
                 let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
                 let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
                 MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);

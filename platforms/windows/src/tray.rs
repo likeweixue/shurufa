@@ -20,6 +20,7 @@ pub const CMD_TOGGLE: u32 = 1;
 pub const CMD_OPEN_DICT: u32 = 2;
 pub const CMD_ABOUT: u32 = 3;
 pub const CMD_PUNCT: u32 = 4;
+pub const CMD_SETTINGS: u32 = 5;
 
 const WM_LBUTTONUP: u32 = 0x0202;
 const WM_RBUTTONUP: u32 = 0x0205;
@@ -84,6 +85,12 @@ extern "system" {
     fn DestroyMenu(menu: isize) -> i32;
     fn GetCursorPos(point: *mut Point) -> i32;
     fn SetForegroundWindow(hwnd: HWND) -> i32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetModuleHandleExW(flags: u32, addr: *const u16, module: *mut isize) -> i32;
+    fn GetModuleFileNameW(module: isize, buf: *mut u16, size: u32) -> u32;
 }
 
 #[link(name = "shell32")]
@@ -227,6 +234,8 @@ pub fn handle_message(hwnd: HWND, msg: u32, lparam: i32) {
         AppendMenuW(menu, MF_STRING, CMD_PUNCT as usize, punct_label.as_ptr());
         let dict_label = wide("打开本地词库目录");
         AppendMenuW(menu, MF_STRING, CMD_OPEN_DICT as usize, dict_label.as_ptr());
+        let settings_label = wide("打开设置");
+        AppendMenuW(menu, MF_STRING, CMD_SETTINGS as usize, settings_label.as_ptr());
         let about_label = wide("关于 输入法");
         AppendMenuW(menu, MF_STRING, CMD_ABOUT as usize, about_label.as_ptr());
 
@@ -238,6 +247,45 @@ pub fn handle_message(hwnd: HWND, msg: u32, lparam: i32) {
         if cmd != 0 {
             crate::tsf::on_tray_action(cmd as u32);
         }
+    }
+}
+
+/// 启动同目录下的设置中心（shurufa-settings.exe）。
+pub fn open_settings() {
+    // 通过 DLL 内某个静态地址反查自身模块句柄，取得安装目录，避免依赖注册表/环境变量。
+    static MARKER: u8 = 0;
+    let mut module: isize = 0;
+    let ok = unsafe {
+        GetModuleHandleExW(
+            0x0000_0004 | 0x0000_0002, // FROM_ADDRESS | UNCHANGED_REFCOUNT
+            &MARKER as *const u8 as *const u16,
+            &mut module,
+        )
+    };
+    let mut path = String::new();
+    if ok != 0 {
+        let mut buf = [0u16; 512];
+        let len = unsafe { GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) };
+        if len > 0 {
+            let full = String::from_utf16_lossy(&buf[..len as usize]);
+            if let Some(pos) = full.rfind('\\') {
+                path = format!("{}\\shurufa-settings.exe", &full[..pos]);
+            }
+        }
+    }
+    if path.is_empty() {
+        let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+        path = format!("{pf}\\Shurufa\\shurufa-settings.exe");
+    }
+    unsafe {
+        ShellExecuteW(
+            ptr::null_mut(),
+            wide("open").as_ptr(),
+            wide(&path).as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            SW_SHOWNORMAL,
+        );
     }
 }
 

@@ -88,6 +88,36 @@ impl ShurufaSession {
     pub fn flush(&mut self) {
         let _ = self.engine.save();
     }
+
+    pub fn config(&self) -> &shurufa_core::config::Config {
+        self.engine.config()
+    }
+
+    /// 从磁盘重新读取配置；返回是否变化，不回写文件。
+    pub fn reload_config(&mut self) -> bool {
+        self.engine.reload_config()
+    }
+
+    pub fn config_path(&self) -> std::path::PathBuf {
+        self.engine.data_dir().join("config.toml")
+    }
+
+    pub fn page(&self) -> usize {
+        self.engine.page()
+    }
+
+    pub fn page_count(&self) -> usize {
+        self.engine.page_count()
+    }
+
+    /// 翻页并返回新页候选文本。
+    pub fn flip_page(&mut self, delta: i32) -> Vec<String> {
+        self.engine
+            .flip_page(delta)
+            .into_iter()
+            .map(|c| c.text)
+            .collect()
+    }
 }
 
 impl Default for ShurufaSession {

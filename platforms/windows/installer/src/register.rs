@@ -12,6 +12,8 @@ pub const PROFILE_STR: &str = "{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}";
 const TIP_ID: &str = "0804:{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}";
 const UNINSTALL_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ShurufaIME";
 const APP_NAME: &str = "输入法 (WorkBuddy & likeweixue)";
+/// 由 build.rs 嵌入的设置中心（本地类型检查时为空）。
+const SETTINGS_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shurufa-settings.exe"));
 
 #[repr(C)]
 struct IUnknownVtbl {
@@ -245,6 +247,10 @@ pub fn install(dll_bytes: &[u8], self_exe: &Path, target_dir: &Path, version: &s
     let uninstall_exe = target_dir.join("uninstall.exe");
     fs::write(&dll_path, dll_bytes).map_err(|e| format!("写入核心 DLL 失败：{e}"))?;
     fs::copy(self_exe, &uninstall_exe).map_err(|e| format!("写入卸载程序失败：{e}"))?;
+    if !SETTINGS_BYTES.is_empty() {
+        fs::write(target_dir.join("shurufa-settings.exe"), SETTINGS_BYTES)
+            .map_err(|e| format!("写入设置中心失败：{e}"))?;
+    }
 
     // 先清理一次旧注册（含旧版本可能残留的错误 GUID 项），再按正确的 CLSID 重新注册，
     // 保证重复安装 / 覆盖安装是幂等的。
@@ -311,7 +317,7 @@ pub fn uninstall() -> Result<(), String> {
     }
 
     if let Some(dir) = dir {
-        for name in ["shurufa_windows.dll", "uninstall.exe"] {
+        for name in ["shurufa_windows.dll", "uninstall.exe", "shurufa-settings.exe"] {
             let _ = fs::remove_file(dir.join(name));
         }
         let _ = fs::remove_dir(&dir);

@@ -1,5 +1,15 @@
 # 更新日志
 
+## v0.3.0
+
+- **修复打字卡顿 / Chrome 输入几个字后自动退出（重要）**：完全版 6 万词条下，`Dictionary::upsert` 是线性查找，加载词库退化为 O(n²)；`Engine::recompute` 每次按键又对全量词条做堆分配动态规划。DLL 被加载到每个应用进程（含 Chrome 多进程），初始化与每次按键都造成秒级卡顿，宿主进程被判定无响应而退出。现改为哈希索引去重（O(n) 加载）、按首字母倒排索引缩小查询集、固定栈上 DP 表（零堆分配），并缓存候选栏 GDI 字体；完全版 release 下初始化 + 14 次按键合计 0.24s
+- **修复候选栏固定在屏幕左上角**：`ITfContextView` 不能从 `ITfContext` 上 QueryInterface，必须通过 `ITfContext::GetActiveView()` 获取；此前该调用恒失败、光标矩形恒为 0，候选栏被放到 (0,0)。现正确取 `GetTextExt`，应用不给坐标时退回鼠标位置，绝不再落左上角
+- **三种候选栏样式**：`现代`（深色胶囊窗体 + 绿色胶囊首选项）、`经典`（白底方框 + 蓝色拼音编码 + 红色首候选 + ‹ › 翻页）、`简约`（浅色圆角纯文字）。经典样式支持点击箭头与 `↑`/`↓` 翻页
+- **设置中心 `shurufa-settings.exe`**：Win32 原生白色扁平窗口，灰色表头菜单、选中项白色（Wordpowered 风格），最右「关于」；三页——基本设置（全拼/微软双拼、候选数默认 5、模糊音、自动学习）、UI 设置（三样式卡片与预览）、关于（GitHub 地址、WorkBuddy & likeweixue、MIT）。配置存 `%APPDATA%\shurufa\config.toml`，**保存后即时生效**，无需重启输入法
+- **双拼支持**：微软拼音双拼方案（`zh=v`、`ch=i`、`sh=u`、零声母 `o`，两键一音节），在设置里切换
+- 状态条第 4 个按钮「设」与托盘菜单「打开设置」启动设置中心；安装程序内嵌并写出 `shurufa-settings.exe`，卸载时一并清理；`check.ps1 -Strict` 新增设置中心检查项
+- 候选数默认从 9 改为 5；配置新增 `pinyin_scheme` / `ui_style` 字段并向下兼容旧配置
+
 ## v0.2.2
 
 - **修复安装后输入法不生效（重要）**：安装程序 `Guid::parse()` 只按固定位置解析裸 GUID，却传入了带花括号的 CLSID / Profile 字符串，导致 `ITfInputProcessorProfiles::Register`、`AddLanguageProfile`、`EnableLanguageProfile` 与 `ITfCategoryMgr::RegisterCategory` 全部注册到错位 GUID 上；只有 `InstallLayoutOrTip` 用的是正确字符串，因此切换列表里能看到「输入法」但系统实际加载不了 TSF DLL。现兼容花括号格式并新增单元测试

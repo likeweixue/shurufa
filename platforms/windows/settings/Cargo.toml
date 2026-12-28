@@ -1,0 +1,17 @@
+[package]
+name = "shurufa-settings"
+version = "0.3.0"
+edition = "2021"
+description = "输入法设置中心（Win32 原生 GUI，零第三方依赖）"
+
+[dependencies]
+shurufa-core = { path = "../../../crates/core" }
+
+[[bin]]
+name = "shurufa-settings"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

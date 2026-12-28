@@ -35,11 +35,20 @@ impl Entry {
 }
 
 /// 词典：内置词库 + 用户词库。
+///
+/// 建立三份索引避免完全版（6 万条）在加载与每次按键时的线性扫描：
+/// - `by_key` 让导入/去重成为 O(1)，消除 O(n²) 初始化；
+/// - `by_initial` 让候选查询只需扫描与首字母相关的词条；
+/// - `by_word` 让自动学习按词定位。
 #[derive(Clone, Debug)]
 pub struct Dictionary {
     entries: Vec<Entry>,
     /// 用户自动学习条目的上限，防止长时间使用导致词库无限膨胀。
     pub max_user_entries: usize,
+    by_key: HashMap<(String, String), usize>,
+    by_word: HashMap<String, Vec<usize>>,
+    by_initial: HashMap<char, Vec<usize>>,
+    user_count: usize,
 }
 
 impl Default for Dictionary {
@@ -54,6 +63,10 @@ impl Dictionary {
         let mut dict = Self {
             entries: Vec::new(),
             max_user_entries: 5_000,
+            by_key: HashMap::new(),
+            by_word: HashMap::new(),
+            by_initial: HashMap::new(),
+            user_count: 0,
         };
         dict.import_text(BUILTIN_DICT, false);
         dict
@@ -87,18 +100,28 @@ impl Dictionary {
         count
     }
 
-    /// 新增或更新一条词条；同词同拼音时取较高权重并保留用户标记。
+    /// 新增或更新一条词条；同词同拼音时取较高权重并保留用户标记。O(1) 哈希定位。
     pub fn upsert(&mut self, entry: Entry) {
-        if let Some(existing) = self
-            .entries
-            .iter_mut()
-            .find(|e| e.word == entry.word && e.syllables == entry.syllables)
-        {
+        let key = (entry.word.clone(), entry.syllables.join(" "));
+        if let Some(&idx) = self.by_key.get(&key) {
+            let existing = &mut self.entries[idx];
             if entry.weight > existing.weight {
                 existing.weight = entry.weight;
             }
+            if entry.user && !existing.user {
+                self.user_count += 1;
+            }
             existing.user |= entry.user;
         } else {
+            if entry.user {
+                self.user_count += 1;
+            }
+            let idx = self.entries.len();
+            self.by_key.insert(key, idx);
+            self.by_word.entry(entry.word.clone()).or_default().push(idx);
+            if let Some(first) = entry.syllables.first().and_then(|s| s.chars().next()) {
+                self.by_initial.entry(first).or_default().push(idx);
+            }
             self.entries.push(entry);
         }
     }
@@ -128,23 +151,23 @@ impl Dictionary {
 
     /// 用户选中某个候选后提升其权重（auto_learn 开启时调用）。
     pub fn learn(&mut self, word: &str) -> bool {
-        if let Some(entry) = self
-            .entries
-            .iter_mut()
-            .find(|e| e.word == word && e.user)
-        {
-            entry.weight = (entry.weight + 20.0).min(2000.0);
+        let idxs = self.by_word.get(word).cloned().unwrap_or_default();
+        if let Some(&i) = idxs.iter().find(|&&i| self.entries[i].user) {
+            self.entries[i].weight = (self.entries[i].weight + 20.0).min(2000.0);
             return true;
         }
-        let user_count = self.entries.iter().filter(|e| e.user).count();
-        if user_count >= self.max_user_entries {
+        if self.user_count >= self.max_user_entries {
             return false;
         }
-        if let Some(source) = self.entries.iter().find(|e| e.word == word && !e.user) {
+        let source = idxs
+            .iter()
+            .find(|&&i| !self.entries[i].user)
+            .map(|&i| (self.entries[i].word.clone(), self.entries[i].syllables.clone(), self.entries[i].weight));
+        if let Some((word, syllables, weight)) = source {
             self.upsert(Entry {
-                word: source.word.clone(),
-                syllables: source.syllables.clone(),
-                weight: (source.weight + 60.0).min(2000.0),
+                word,
+                syllables,
+                weight: (weight + 60.0).min(2000.0),
                 user: true,
             });
             return true;
@@ -180,15 +203,17 @@ impl Dictionary {
         &self.entries
     }
 
-    /// 按拼音首音节的首字母建立索引，便于外部工具做快速检索。
-    pub fn index_by_initial(&self) -> HashMap<char, Vec<usize>> {
-        let mut index: HashMap<char, Vec<usize>> = HashMap::new();
-        for (i, entry) in self.entries.iter().enumerate() {
-            if let Some(first) = entry.syllables.first().and_then(|s| s.chars().next()) {
-                index.entry(first).or_default().push(i);
-            }
-        }
-        index
+    /// 内置首字母倒排索引（加载时构建，查询零成本）。
+    pub fn index_by_initial(&self) -> &HashMap<char, Vec<usize>> {
+        &self.by_initial
+    }
+
+    /// 与指定首字母相关的词条下标；首字母桶外无需扫描。
+    pub fn initial_bucket(&self, initial: char) -> &[usize] {
+        self.by_initial
+            .get(&initial)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 }
 

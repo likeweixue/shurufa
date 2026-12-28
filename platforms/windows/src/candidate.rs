@@ -1,9 +1,11 @@
-//! Windows 候选栏：仿输入法原生黑色圆角胶囊 + 绿色高亮首选项。
+//! Windows 候选栏：三种可切换样式（现代胶囊 / 经典白底 / 简约），跟随输入光标。
 
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::atomic::{AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicPtr, Ordering};
 use std::sync::Once;
+
+use shurufa_core::config::UiStyle;
 
 use crate::com::{HWND, LPARAM, WPARAM};
 
@@ -68,7 +70,6 @@ const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const WS_EX_TOPMOST: u32 = 0x0000_0008;
 const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
 
-const SWP_NOZORDER: u32 = 0x0004;
 const SWP_NOACTIVATE: u32 = 0x0010;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 
@@ -83,22 +84,59 @@ const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
 
 // COLORREF = 0x00BBGGRR
-const BG_COLOR: u32 = 0x001E1E1E;
-const GREEN_COLOR: u32 = 0x0060C107; // #07C160
-const TEXT_WHITE: u32 = 0x00FFFFFF;
-const TEXT_MUTED: u32 = 0x00C4C4C4;
-const NUM_MUTED: u32 = 0x008A8A8A;
+const C_DARK: u32 = 0x001E1E1E;
+const C_GREEN: u32 = 0x0060C107; // #07C160
+const C_WHITE: u32 = 0x00FFFFFF;
+const C_TEXT_MUTED: u32 = 0x00C4C4C4;
+const C_NUM_MUTED: u32 = 0x008A8A8A;
+const C_LIGHT: u32 = 0x00FAFAFA;
+const C_BORDER: u32 = 0x00D4CDD0; // #D0CDD4
+const C_BLUE: u32 = 0x00D47800; // #0078D4
+const C_RED: u32 = 0x000000C0; // #C00000
+const C_GRAY_TEXT: u32 = 0x00555555;
+const C_FAINT: u32 = 0x00A0A0A0;
 
 const PAD_X: i32 = 12;
-const ITEM_H: i32 = 44;
-const WIN_H: i32 = 52;
 const ITEM_GAP: i32 = 6;
 const MAX_SHOWN: usize = 10;
+const ARROW_W: i32 = 30;
+
+/// 点击回调的特殊值：上一页 / 下一页。
+pub const CLICK_PREV_PAGE: usize = usize::MAX;
+pub const CLICK_NEXT_PAGE: usize = usize::MAX - 1;
 
 static REGISTER: Once = Once::new();
 static ACTIVE_WINDOW: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
 /// 由 TextService 注册的点击回调：unsafe extern "system" fn(usize)
 pub(crate) static SELECT_CALLBACK: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+
+// 进程内复用的 GDI 字体，避免每次按键创建/销毁 HFONT。
+static FONT_BOLD: AtomicIsize = AtomicIsize::new(0);
+static FONT_NORMAL: AtomicIsize = AtomicIsize::new(0);
+static FONT_SMALL: AtomicIsize = AtomicIsize::new(0);
+
+fn cached_font(slot: &'static AtomicIsize, size: i32, weight: i32) -> HWND {
+    let cached = slot.load(Ordering::Acquire);
+    if cached != 0 {
+        return cached as HWND;
+    }
+    let h = unsafe {
+        CreateFontW(
+            -size, 0, 0, 0, weight, 0, 0, 0,
+            DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH_FF_SWISS,
+            wide("Microsoft YaHei UI").as_ptr(),
+        )
+    };
+    slot.store(h as isize, Ordering::Release);
+    h
+}
+
+fn main_font(style: UiStyle) -> HWND {
+    match style {
+        UiStyle::Modern => cached_font(&FONT_BOLD, 20, FW_SEMIBOLD),
+        _ => cached_font(&FONT_NORMAL, 18, FW_MEDIUM),
+    }
+}
 
 #[link(name = "user32")]
 extern "system" {
@@ -132,15 +170,19 @@ extern "system" {
     fn BeginPaint(hwnd: HWND, lp_paint: *mut PaintStruct) -> HWND;
     fn EndPaint(hwnd: HWND, lp_paint: *const PaintStruct) -> i32;
     fn GetClientRect(hwnd: HWND, lp_rect: *mut Rect) -> i32;
+    fn GetCursorPos(lp_point: *mut Point) -> i32;
 }
 
 #[link(name = "gdi32")]
 extern "system" {
     fn CreateSolidBrush(cr_color: u32) -> HWND;
     fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> HWND;
+    fn CreateRectRgn(x1: i32, y1: i32, x2: i32, y2: i32) -> HWND;
     fn SelectObject(hdc: HWND, hgdiobj: HWND) -> HWND;
     fn DeleteObject(h_object: HWND) -> i32;
     fn RoundRect(hdc: HWND, left: i32, top: i32, right: i32, bottom: i32, w: i32, h: i32) -> i32;
+    fn Rectangle(hdc: HWND, left: i32, top: i32, right: i32, bottom: i32) -> i32;
+    fn CreatePen(style: i32, width: i32, color: u32) -> HWND;
     fn SetBkMode(hdc: HWND, mode: i32) -> i32;
     fn SetTextColor(hdc: HWND, cr_color: u32) -> u32;
     fn CreateFontW(
@@ -222,10 +264,25 @@ extern "system" {
     fn DefWindowProcW(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> isize;
 }
 
+/// 各样式的几何参数：(候选行高, 窗口高, 圆角半径, 上行编码区高度)
+fn metrics(style: UiStyle) -> (i32, i32, i32, i32) {
+    match style {
+        UiStyle::Modern => (44, 52, 26, 0),
+        UiStyle::Classic => (32, 70, 0, 30),
+        UiStyle::Minimal => (32, 40, 6, 0),
+    }
+}
+
 pub struct CandidateWindow {
     hwnd: HWND,
     candidates: Vec<String>,
     item_rects: Vec<Rect>,
+    style: UiStyle,
+    preedit: String,
+    page: usize,
+    page_count: usize,
+    win_w: i32,
+    win_h: i32,
 }
 
 impl CandidateWindow {
@@ -234,7 +291,35 @@ impl CandidateWindow {
             hwnd: ptr::null_mut(),
             candidates: Vec::new(),
             item_rects: Vec::new(),
+            style: UiStyle::Modern,
+            preedit: String::new(),
+            page: 0,
+            page_count: 1,
+            win_w: 200,
+            win_h: 52,
         }
+    }
+
+    pub fn set_style(&mut self, style: UiStyle) {
+        if self.style != style && !self.hwnd.is_null() {
+            self.style = style;
+            let (_, h, radius, _) = metrics(style);
+            unsafe {
+                let rgn = if radius > 0 {
+                    CreateRoundRectRgn(0, 0, self.win_w, h, radius * 2, radius * 2)
+                } else {
+                    CreateRectRgn(0, 0, self.win_w, h)
+                };
+                SetWindowRgn(self.hwnd, rgn, 1);
+                InvalidateRect(self.hwnd, ptr::null(), 1);
+            }
+        } else {
+            self.style = style;
+        }
+    }
+
+    pub fn style(&self) -> UiStyle {
+        self.style
     }
 
     fn ensure_window(&mut self) -> bool {
@@ -271,7 +356,7 @@ impl CandidateWindow {
                 0,
                 0,
                 200,
-                WIN_H,
+                self.win_h,
                 ptr::null_mut(),
                 ptr::null_mut(),
                 ptr::null_mut(),
@@ -294,8 +379,18 @@ impl CandidateWindow {
     }
 
     /// 更新候选并定位到输入光标附近。
-    pub fn update(&mut self, candidates: &[String], anchor: Rect) {
+    pub fn update(
+        &mut self,
+        candidates: &[String],
+        preedit: &str,
+        anchor: Rect,
+        page: usize,
+        page_count: usize,
+    ) {
         self.candidates = candidates.iter().take(MAX_SHOWN).cloned().collect();
+        self.preedit = preedit.to_string();
+        self.page = page;
+        self.page_count = page_count;
         if self.candidates.is_empty() {
             self.hide();
             return;
@@ -304,57 +399,58 @@ impl CandidateWindow {
             return;
         }
 
-        let hdc = unsafe { crate::candidate::GetDC(self.hwnd) };
-        let font = unsafe {
-            CreateFontW(
-                -20,
-                0,
-                0,
-                0,
-                FW_MEDIUM,
-                0,
-                0,
-                0,
-                DEFAULT_CHARSET,
-                0,
-                0,
-                CLEARTYPE_QUALITY,
-                DEFAULT_PITCH_FF_SWISS,
-                wide("Microsoft YaHei UI").as_ptr(),
-            )
-        };
+        let (item_h, win_h, radius, header_h) = metrics(self.style);
+        let hdc = unsafe { GetDC(self.hwnd) };
+        let font = main_font(self.style);
         let old_font = unsafe { SelectObject(hdc, font) };
 
         let mut x = PAD_X;
         self.item_rects.clear();
         for (i, cand) in self.candidates.iter().enumerate() {
-            let label = format!("{} {}", i + 1, cand);
+            let label = match self.style {
+                UiStyle::Modern | UiStyle::Minimal => format!("{} {}", i + 1, cand),
+                UiStyle::Classic => format!("{}. {}", i + 1, cand),
+            };
             let text = wide(&label);
             let mut size = Size { cx: 0, cy: 0 };
             unsafe {
                 GetTextExtentPoint32W(hdc, text.as_ptr(), (text.len() - 1) as i32, &mut size);
             }
-            let item_w = size.cx + 24;
+            let item_w = size.cx + if self.style == UiStyle::Modern { 24 } else { 12 };
             self.item_rects.push(Rect {
                 left: x,
-                top: 4,
+                top: header_h + (win_h - header_h - item_h) / 2,
                 right: x + item_w,
-                bottom: 4 + ITEM_H,
+                bottom: header_h + (win_h - header_h - item_h) / 2 + item_h,
             });
             x += item_w + ITEM_GAP;
         }
-        let win_w = x - ITEM_GAP + PAD_X;
+        let arrows = if self.style == UiStyle::Classic && self.page_count > 1 {
+            ARROW_W * 2
+        } else {
+            0
+        };
+        let win_w = x - ITEM_GAP + PAD_X + arrows;
+        self.win_w = win_w;
+        self.win_h = win_h;
 
         unsafe {
             SelectObject(hdc, old_font);
-            DeleteObject(font);
             ReleaseDC(ptr::null_mut(), hdc);
         }
 
         let screen_w = unsafe { GetSystemMetrics(SM_CXSCREEN) };
         let screen_h = unsafe { GetSystemMetrics(SM_CYSCREEN) };
-        let mut left = anchor.left;
-        let mut top = anchor.bottom + 6;
+        // 光标矩形取不到时退回鼠标位置，绝不落到屏幕左上角。
+        let a = if anchor.left == 0 && anchor.top == 0 && anchor.right == 0 && anchor.bottom == 0 {
+            let mut pt = Point { x: 0, y: 0 };
+            unsafe { GetCursorPos(&mut pt) };
+            Rect { left: pt.x, top: pt.y, right: pt.x, bottom: pt.y + 20 }
+        } else {
+            anchor
+        };
+        let mut left = a.left;
+        let mut top = a.bottom + 6;
         if left < 0 {
             left = 0;
         }
@@ -364,8 +460,8 @@ impl CandidateWindow {
         if left + win_w > screen_w {
             left = (screen_w - win_w).max(0);
         }
-        if top + WIN_H > screen_h {
-            top = (anchor.top - WIN_H - 6).max(0);
+        if top + win_h > screen_h {
+            top = (a.top - win_h - 6).max(0);
         }
 
         unsafe {
@@ -375,10 +471,14 @@ impl CandidateWindow {
                 left,
                 top,
                 win_w,
-                WIN_H,
+                win_h,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
-            let rgn = CreateRoundRectRgn(0, 0, win_w, WIN_H, 14, 14);
+            let rgn = if radius > 0 {
+                CreateRoundRectRgn(0, 0, win_w, win_h, radius * 2, radius * 2)
+            } else {
+                CreateRectRgn(0, 0, win_w, win_h)
+            };
             SetWindowRgn(self.hwnd, rgn, 1);
             InvalidateRect(self.hwnd, ptr::null(), 1);
         }
@@ -404,6 +504,20 @@ impl CandidateWindow {
     }
 
     fn hit_test(&self, x: i32, y: i32) -> Option<usize> {
+        if self.style == UiStyle::Classic && self.page_count > 1 {
+            let (_, win_h, _, header_h) = metrics(self.style);
+            if y >= header_h && y <= win_h {
+                let arrows_right = self.win_w - PAD_X;
+                let next_left = arrows_right - ARROW_W;
+                let prev_left = next_left - ARROW_W;
+                if x >= prev_left && x < next_left {
+                    return Some(CLICK_PREV_PAGE);
+                }
+                if x >= next_left && x < arrows_right {
+                    return Some(CLICK_NEXT_PAGE);
+                }
+            }
+        }
         self.item_rects.iter().position(|r| {
             x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
         })
@@ -427,68 +541,108 @@ impl CandidateWindow {
         }
         let mut rc = Rect::default();
         GetClientRect(hwnd, &mut rc);
-
-        let bg_brush = CreateSolidBrush(BG_COLOR);
-        let old_brush = SelectObject(hdc, bg_brush);
-        RoundRect(hdc, 0, 0, rc.right, rc.bottom, 14, 14);
-        SelectObject(hdc, old_brush);
-        DeleteObject(bg_brush);
-
-        let font = CreateFontW(
-            -20,
-            0,
-            0,
-            0,
-            FW_SEMIBOLD,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            0,
-            0,
-            CLEARTYPE_QUALITY,
-            DEFAULT_PITCH_FF_SWISS,
-            wide("Microsoft YaHei UI").as_ptr(),
-        );
-        let old_font = SelectObject(hdc, font);
         SetBkMode(hdc, TRANSPARENT);
+        let font = main_font(self.style);
+        let old_font = SelectObject(hdc, font);
 
-        for (i, cand) in self.candidates.iter().enumerate() {
-            let Some(r) = self.item_rects.get(i) else { break };
-            let pad = 12;
-            if i == 0 {
-                let green = CreateSolidBrush(GREEN_COLOR);
-                let old = SelectObject(hdc, green);
-                RoundRect(hdc, r.left, r.top, r.right, r.bottom, 10, 10);
-                SelectObject(hdc, old);
-                DeleteObject(green);
-            }
-            let num = format!("{}", i + 1);
-            let num_wide = wide(&num);
-            SetTextColor(hdc, if i == 0 { TEXT_WHITE } else { NUM_MUTED });
-            TextOutW(hdc, r.left + pad, 12, num_wide.as_ptr(), (num_wide.len() - 1) as i32);
-
-            let mut num_size = Size { cx: 0, cy: 0 };
-            GetTextExtentPoint32W(
-                hdc,
-                num_wide.as_ptr(),
-                (num_wide.len() - 1) as i32,
-                &mut num_size,
-            );
-            let word_wide = wide(cand);
-            SetTextColor(hdc, if i == 0 { TEXT_WHITE } else { TEXT_MUTED });
-            TextOutW(
-                hdc,
-                r.left + pad + num_size.cx + 8,
-                12,
-                word_wide.as_ptr(),
-                (word_wide.len() - 1) as i32,
-            );
+        match self.style {
+            UiStyle::Modern => self.paint_modern(hdc, &rc),
+            UiStyle::Classic => self.paint_classic(hdc, &rc),
+            UiStyle::Minimal => self.paint_minimal(hdc, &rc),
         }
 
         SelectObject(hdc, old_font);
-        DeleteObject(font);
         EndPaint(hwnd, &ps);
+    }
+
+    unsafe fn paint_modern(&self, hdc: HWND, rc: &Rect) {
+        let bg = CreateSolidBrush(C_DARK);
+        let old = SelectObject(hdc, bg);
+        RoundRect(hdc, 0, 0, rc.right, rc.bottom, rc.bottom, rc.bottom);
+        SelectObject(hdc, old);
+        DeleteObject(bg);
+
+        let (item_h, _, _, _) = metrics(UiStyle::Modern);
+        for (i, cand) in self.candidates.iter().enumerate() {
+            let Some(r) = self.item_rects.get(i) else { break };
+            if i == 0 {
+                let green = CreateSolidBrush(C_GREEN);
+                let old = SelectObject(hdc, green);
+                // 绿色背景也是胶囊（圆角 = 高度）
+                RoundRect(hdc, r.left, r.top, r.right, r.bottom, item_h, item_h);
+                SelectObject(hdc, old);
+                DeleteObject(green);
+            }
+            let num = wide(&format!("{}", i + 1));
+            SetTextColor(hdc, if i == 0 { C_WHITE } else { C_NUM_MUTED });
+            TextOutW(hdc, r.left + 12, r.top + 10, num.as_ptr(), (num.len() - 1) as i32);
+            let mut num_size = Size { cx: 0, cy: 0 };
+            GetTextExtentPoint32W(hdc, num.as_ptr(), (num.len() - 1) as i32, &mut num_size);
+            let word = wide(cand);
+            SetTextColor(hdc, if i == 0 { C_WHITE } else { C_TEXT_MUTED });
+            TextOutW(hdc, r.left + 12 + num_size.cx + 8, r.top + 10, word.as_ptr(), (word.len() - 1) as i32);
+        }
+    }
+
+    unsafe fn paint_classic(&self, hdc: HWND, rc: &Rect) {
+        let bg = CreateSolidBrush(C_WHITE);
+        let old = SelectObject(hdc, bg);
+        Rectangle(hdc, 0, 0, rc.right, rc.bottom);
+        SelectObject(hdc, old);
+        DeleteObject(bg);
+        let pen = CreatePen(0, 1, C_BORDER);
+        let old_pen = SelectObject(hdc, pen);
+        let null_brush = SelectObject(hdc, GetStockObject(5)); // NULL_BRUSH
+        Rectangle(hdc, 0, 0, rc.right - 1, rc.bottom - 1);
+        SelectObject(hdc, null_brush);
+        SelectObject(hdc, old_pen);
+        DeleteObject(pen);
+
+        // 上行：蓝色拼音编码
+        let small = cached_font(&FONT_SMALL, 15, FW_MEDIUM);
+        let old_font = SelectObject(hdc, small);
+        SetTextColor(hdc, C_BLUE);
+        let code = wide(&self.preedit);
+        TextOutW(hdc, PAD_X, 5, code.as_ptr(), (code.len() - 1) as i32);
+        SelectObject(hdc, old_font);
+
+        for (i, cand) in self.candidates.iter().enumerate() {
+            let Some(r) = self.item_rects.get(i) else { break };
+            SetTextColor(hdc, if i == 0 { C_RED } else { C_BLUE });
+            let label = wide(&format!("{}. {}", i + 1, cand));
+            TextOutW(hdc, r.left + 6, r.top + 6, label.as_ptr(), (label.len() - 1) as i32);
+        }
+        if self.page_count > 1 {
+            SetTextColor(hdc, if self.page > 0 { C_BLUE } else { C_FAINT });
+            let prev = wide("‹");
+            let next = wide("›");
+            let next_x = rc.right - PAD_X - ARROW_W;
+            TextOutW(hdc, next_x - ARROW_W, 36, prev.as_ptr(), 1);
+            SetTextColor(hdc, if self.page + 1 < self.page_count { C_BLUE } else { C_FAINT });
+            TextOutW(hdc, next_x, 36, next.as_ptr(), 1);
+        }
+    }
+
+    unsafe fn paint_minimal(&self, hdc: HWND, rc: &Rect) {
+        let bg = CreateSolidBrush(C_LIGHT);
+        let old = SelectObject(hdc, bg);
+        RoundRect(hdc, 0, 0, rc.right, rc.bottom, 12, 12);
+        SelectObject(hdc, old);
+        DeleteObject(bg);
+        let pen = CreatePen(0, 1, 0x00EDEDED);
+        let old_pen = SelectObject(hdc, pen);
+        let null_brush = SelectObject(hdc, GetStockObject(5));
+        RoundRect(hdc, 0, 0, rc.right - 1, rc.bottom - 1, 12, 12);
+        SelectObject(hdc, null_brush);
+        SelectObject(hdc, old_pen);
+        DeleteObject(pen);
+
+        for (i, cand) in self.candidates.iter().enumerate() {
+            let Some(r) = self.item_rects.get(i) else { break };
+            SetTextColor(hdc, if i == 0 { C_BLUE } else { C_GRAY_TEXT });
+            let label = wide(&format!("{} {}", i + 1, cand));
+            TextOutW(hdc, r.left + 6, r.top + 6, label.as_ptr(), (label.len() - 1) as i32);
+        }
     }
 }
 
@@ -510,4 +664,9 @@ extern "system" {
     fn ReleaseDC(hwnd: HWND, hdc: HWND) -> i32;
     fn InvalidateRect(hwnd: HWND, lp_rect: *const Rect, b_erase: i32) -> i32;
     fn ShowWindow(hwnd: HWND, n_cmd_show: i32) -> i32;
+}
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn GetStockObject(index: i32) -> HWND;
 }

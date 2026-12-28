@@ -16,8 +16,10 @@ platforms/android/app/src/main/jniLibs/*/*.so
 # Windows / iOS
 platforms/windows/target/
 platforms/windows/installer/target/
+platforms/windows/settings/target/
 platforms/windows/dist/
 platforms/windows/installer/Cargo.lock
+platforms/windows/settings/Cargo.lock
 platforms/ios/build/
 
 # 本地运行数据与项目内部记录

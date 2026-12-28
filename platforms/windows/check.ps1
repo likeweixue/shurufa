@@ -8,6 +8,8 @@ $langId = '0x00000804'
 Write-Host '=== 输入法 安装诊断 ==='
 $dll = Join-Path $env:ProgramFiles 'Shurufa\shurufa_windows.dll'
 Write-Host ("DLL 文件      : {0}  [{1}]" -f $dll, $(if (Test-Path $dll) { 'OK' } else { '缺失' }))
+$settings = Join-Path $env:ProgramFiles 'Shurufa\shurufa-settings.exe'
+Write-Host ("设置中心      : {0}  [{1}]" -f $settings, $(if (Test-Path $settings) { 'OK' } else { '缺失' }))
 $com = "HKLM:\Software\Classes\CLSID\$clsid\InprocServer32"
 $comPath = if (Test-Path $com) { (Get-ItemProperty $com).'(default)' } else { '' }
 Write-Host ("COM 注册      : {0}  [{1}]" -f $comPath, $(if ($comPath -eq $dll) { 'OK' } else { '异常' }))
@@ -30,6 +32,7 @@ Write-Host '若 TSF 配置缺失：请以管理员身份重新运行 安装输�
 if ($Strict) {
     $missing = @()
     if (-not (Test-Path $dll)) { $missing += 'DLL 文件' }
+    if (-not (Test-Path $settings)) { $missing += '设置中心' }
     if ($comPath -ne $dll) { $missing += 'COM 注册' }
     if (-not (Test-Path $tips)) { $missing += 'TSF 配置' }
     if (-not (Test-Path $cat)) { $missing += '键盘类别' }

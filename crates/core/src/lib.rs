@@ -20,6 +20,7 @@ pub mod dict;
 pub mod engine;
 pub mod ffi;
 pub mod pinyin;
+pub mod shuangpin;
 
 pub use config::Config;
 pub use dict::{Dictionary, Entry};

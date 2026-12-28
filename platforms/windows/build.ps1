@@ -13,7 +13,12 @@ cargo build --release --manifest-path (Join-Path $root 'Cargo.toml') --features 
 $fullDll = Join-Path $dllDir 'shurufa_windows_full.dll'
 Copy-Item -Path (Join-Path $dllDir 'shurufa_windows.dll') -Destination $fullDll -Force
 
-# 3. 编译内嵌对应 DLL 的图形安装/卸载程序
+# 3. 设置中心（安装程序会内嵌并写入安装目录）
+$settingsDir = Join-Path $root 'settings'
+cargo build --release --manifest-path (Join-Path $settingsDir 'Cargo.toml')
+$env:SHURUFA_SETTINGS_PATH = Join-Path $settingsDir 'target/release/shurufa-settings.exe'
+
+# 4. 编译内嵌对应 DLL 的图形安装/卸载程序
 $installerDir = Join-Path $root 'installer'
 $env:SHURUFA_DLL_PATH = $liteDll
 cargo build --release --manifest-path (Join-Path $installerDir 'Cargo.toml')
@@ -25,7 +30,7 @@ cargo build --release --manifest-path (Join-Path $installerDir 'Cargo.toml') --f
 Copy-Item -Path (Join-Path $installerDir 'target/release/shurufa-setup.exe') `
   -Destination (Join-Path $dllDir 'shurufa-setup-full.exe') -Force
 
-# 4. 生成传统脚本分发目录（供 CI 校验注册流程与高级用户使用）
+# 5. 生成传统脚本分发目录（供 CI 校验注册流程与高级用户使用）
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 Copy-Item -Path (Join-Path $dllDir 'shurufa_windows.dll') -Destination (Join-Path $dist 'shurufa_windows.dll') -Force

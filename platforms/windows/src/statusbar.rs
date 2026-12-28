@@ -10,7 +10,7 @@ use std::sync::Once;
 
 use crate::candidate::{PaintStruct, Rect};
 use crate::com::{HWND, LPARAM, WPARAM};
-use crate::tray::{CMD_ABOUT, CMD_OPEN_DICT, CMD_PUNCT, CMD_TOGGLE};
+use crate::tray::{CMD_OPEN_DICT, CMD_PUNCT, CMD_SETTINGS, CMD_TOGGLE};
 
 const BAR_W: i32 = 178;
 const BAR_H: i32 = 36;
@@ -195,7 +195,7 @@ fn command(i: i32) -> u32 {
         0 => CMD_TOGGLE,
         1 => CMD_PUNCT,
         2 => CMD_OPEN_DICT,
-        3 => CMD_ABOUT,
+        3 => CMD_SETTINGS,
         _ => 0,
     }
 }
