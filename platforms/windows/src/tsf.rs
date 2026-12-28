@@ -393,16 +393,17 @@ static V_EDIT_SESSION: ITfEditSessionVtbl = ITfEditSessionVtbl {
 };
 
 unsafe extern "system" fn edit_query_interface(
-    _this: *mut c_void,
+    this: *mut c_void,
     riid: *const Guid,
     out: *mut *mut c_void,
 ) -> HRESULT {
-    if out.is_null() {
+    if riid.is_null() || out.is_null() {
         return E_POINTER;
     }
     *out = ptr::null_mut();
-    if *riid == IID_IUNKNOWN || *riid == IID_ITF_EDIT_SESSION {
-        E_NOINTERFACE // 栈上一次性对象，不需要外部 QueryInterface
+    if *riid == IID_IUNKNOWN {
+        *out = this; // 栈上一次性对象，IUnknown 直接返回自身
+        S_OK
     } else {
         E_NOINTERFACE
     }
