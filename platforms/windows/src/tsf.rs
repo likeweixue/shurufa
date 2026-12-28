@@ -48,6 +48,16 @@ const VK_1: u32 = 0x31;
 const VK_9: u32 = 0x39;
 const VK_A: u32 = 0x41;
 const VK_Z: u32 = 0x5A;
+const VK_SHIFT: i32 = 0x10;
+const VK_OEM_1: u32 = 0xBA; // ;:
+const VK_OEM_COMMA: u32 = 0xBC; // ,<
+const VK_OEM_PERIOD: u32 = 0xBE; // .>
+const VK_OEM_2: u32 = 0xBF; // /?
+const VK_OEM_3: u32 = 0xC0; // `~
+const VK_OEM_4: u32 = 0xDB; // [{
+const VK_OEM_5: u32 = 0xDC; // \|
+const VK_OEM_6: u32 = 0xDD; // ]}
+const VK_OEM_7: u32 = 0xDE; // '"
 
 // ---------- TSF 接口虚表（只声明到实际调用的方法槽位） ----------
 
@@ -768,9 +778,38 @@ impl TextService {
         ctx
     }
 
+    /// 中文标点态下需要拦截上屏的按键（Shift 组合与拼写中一律透传）。
+    fn cn_punct(&self, vk: u32) -> Option<String> {
+        if crate::tray::is_english()
+            || !crate::statusbar::is_cn_punct()
+            || self.session.is_composing()
+        {
+            return None;
+        }
+        // Shift 按下时交给系统，避免把 `<` `>` `?` 等误转成全角标点。
+        if unsafe { GetKeyState(VK_SHIFT) } < 0 {
+            return None;
+        }
+        let text = match vk {
+            VK_OEM_COMMA => "，",
+            VK_OEM_PERIOD => "。",
+            VK_OEM_1 => "；",
+            VK_OEM_2 | VK_OEM_5 => "、",
+            VK_OEM_4 => "【",
+            VK_OEM_6 => "】",
+            VK_OEM_7 => "‘",
+            VK_OEM_3 => "·",
+            _ => return None,
+        };
+        Some(text.to_string())
+    }
+
     fn would_eat(&self, vk: u32) -> bool {
         if crate::tray::is_english() && !self.session.is_composing() {
             return false;
+        }
+        if self.cn_punct(vk).is_some() {
+            return true;
         }
         let letter = (VK_A..=VK_Z).contains(&vk);
         if self.session.is_composing() {
@@ -788,6 +827,10 @@ impl TextService {
     fn process_key(&mut self, pic: *mut ITfContext, vk: u32) -> bool {
         if !self.would_eat(vk) {
             return false;
+        }
+        if let Some(text) = self.cn_punct(vk) {
+            self.request_edit(EditAction::Commit(text));
+            return true;
         }
         if !pic.is_null() {
             let ctx = unsafe { ComPtr::from_raw(pic).map(|p| p.clone()) };
@@ -1213,6 +1256,7 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
 #[link(name = "user32")]
 extern "system" {
     fn MessageBoxW(hwnd: *mut c_void, text: *const u16, caption: *const u16, flags: u32) -> i32;
+    fn GetKeyState(n_virt_key: i32) -> i16;
 }
 
 pub(crate) fn on_tray_action(cmd: u32) {
@@ -1233,8 +1277,11 @@ pub(crate) fn on_tray_action(cmd: u32) {
                 }
             }
             crate::tray::CMD_OPEN_DICT => crate::tray::open_dict_dir(),
+            crate::tray::CMD_PUNCT => {
+                crate::statusbar::set_cn_punct(!crate::statusbar::is_cn_punct());
+            }
             crate::tray::CMD_ABOUT => {
-                let msg = "输入法 v0.2.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let msg = "输入法 v0.2.1\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
                 let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
                 let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
                 MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);

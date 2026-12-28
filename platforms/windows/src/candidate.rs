@@ -45,7 +45,7 @@ struct WndClassExW {
 }
 
 #[repr(C)]
-struct PaintStruct {
+pub(crate) struct PaintStruct {
     hdc: HWND,
     f_erase: i32,
     rc_paint: Rect,

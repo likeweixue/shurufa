@@ -19,6 +19,7 @@ pub const WM_TRAY: u32 = 0x0400 + 20;
 pub const CMD_TOGGLE: u32 = 1;
 pub const CMD_OPEN_DICT: u32 = 2;
 pub const CMD_ABOUT: u32 = 3;
+pub const CMD_PUNCT: u32 = 4;
 
 const WM_LBUTTONUP: u32 = 0x0202;
 const WM_RBUTTONUP: u32 = 0x0205;
@@ -161,9 +162,11 @@ pub fn install(hwnd: HWND) {
         let mut data = notify_data(hwnd, ENGLISH.load(Ordering::Acquire));
         Shell_NotifyIconW(NIM_ADD, &mut data);
     }
+    crate::statusbar::show();
 }
 
 pub fn remove() {
+    crate::statusbar::hide();
     let hwnd = TRAY_HWND.swap(0, Ordering::AcqRel) as HWND;
     if hwnd.is_null() {
         return;
@@ -193,6 +196,7 @@ pub fn set_english(english: bool) {
         let mut data = notify_data(hwnd, english);
         Shell_NotifyIconW(NIM_MODIFY, &mut data);
     }
+    crate::statusbar::refresh();
 }
 
 pub fn is_english() -> bool {
@@ -215,6 +219,12 @@ pub fn handle_message(hwnd: HWND, msg: u32, lparam: i32) {
         let english = is_english();
         let mode_label = wide(if english { "切换为中文拼音" } else { "切换为英文输入" });
         AppendMenuW(menu, MF_STRING, CMD_TOGGLE as usize, mode_label.as_ptr());
+        let punct_label = wide(if crate::statusbar::is_cn_punct() {
+            "切换为英文标点"
+        } else {
+            "切换为中文标点"
+        });
+        AppendMenuW(menu, MF_STRING, CMD_PUNCT as usize, punct_label.as_ptr());
         let dict_label = wide("打开本地词库目录");
         AppendMenuW(menu, MF_STRING, CMD_OPEN_DICT as usize, dict_label.as_ptr());
         let about_label = wide("关于 输入法");

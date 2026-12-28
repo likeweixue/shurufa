@@ -8,6 +8,8 @@ mod candidate;
 #[cfg(target_os = "windows")]
 mod com;
 #[cfg(target_os = "windows")]
+mod statusbar;
+#[cfg(target_os = "windows")]
 mod tray;
 #[cfg(target_os = "windows")]
 mod tray_icons;
