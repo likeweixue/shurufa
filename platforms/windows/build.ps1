@@ -11,13 +11,17 @@ Copy-Item -Path $dll -Destination (Join-Path $dist 'shurufa_windows.dll') -Force
 foreach ($name in @('install.ps1', 'uninstall.ps1', 'check.ps1', '安装输入法.bat', '卸载输入法.bat', '检查安装.bat')) {
     Copy-Item -Path (Join-Path $PSScriptRoot $name) -Destination $dist -Force
 }
+# ASCII 别名：避免部分解压工具/非中文区域系统下中文文件名乱码
+Copy-Item -Path (Join-Path $PSScriptRoot '安装输入法.bat') -Destination (Join-Path $dist 'install.bat') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '卸载输入法.bat') -Destination (Join-Path $dist 'uninstall.bat') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '检查安装.bat') -Destination (Join-Path $dist 'check.bat') -Force
 @'
 输入法 · Windows 系统拼音输入法 (TSF)
 WorkBuddy & likeweixue
 
-【安装】双击 安装输入法.bat（会自动请求管理员权限）
-【卸载】双击 卸载输入法.bat
-【诊断】双击 检查安装.bat，查看注册状态
+【安装】双击 install.bat 或 安装输入法.bat（会自动请求管理员权限）
+【卸载】双击 uninstall.bat 或 卸载输入法.bat
+【诊断】双击 check.bat 或 检查安装.bat，查看注册状态
 
 注意：shurufa.exe / shurufa-cli.exe 是命令行体验工具，不是系统输入法，
       不要运行它们来打字。

@@ -96,13 +96,13 @@ rustup target add aarch64-linux-android
 
 ### Windows 安装
 
-从 Release 下载 **`shurufa-windows.zip`**（不要下 `shurufa-cli-windows-x64.zip`，那是命令行工具），解压后**双击 `安装输入法.bat`**。
+从 Release 下载 **`shurufa-windows.zip`**（不要下 `shurufa-cli-windows-x64.zip`，那是命令行工具），解压后**双击 `install.bat`**（或 `安装输入法.bat`）。
 脚本会自动请求管理员权限，完成 HKLM 的 COM/TSF 注册，并把「输入法」加入当前用户的语言列表。
 
 - 装好后按 `Win + 空格` 切换到「中文(简体，中国) → 输入法」；若列表未立即刷新，注销并重新登录一次
 - 输入拼音：编码内联显示在光标处，下方弹出黑色圆角候选栏（首候选绿色高亮）
 - `Space` / `1-9` 选词、`Enter` 上屏原始拼音、`Backspace` 退格、`Esc` 取消
-- 卸载：双击同目录 `卸载输入法.bat`；排查问题：双击 `检查安装.bat`
+- 卸载：双击 `uninstall.bat`；排查问题：双击 `check.bat` 查看注册状态
 
 自行构建：
 

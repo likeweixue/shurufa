@@ -1,5 +1,11 @@
 # 更新日志
 
+## v0.1.3
+
+- Windows 安装包新增 ASCII 入口 `install.bat` / `uninstall.bat` / `check.bat`，避免非中文系统或解压工具下中文文件名乱码
+- 修复 `ITfEditSession::QueryInterface` 对 `IID_IUnknown` 的返回，符合 COM 规范
+- 修复 Release 发布任务缺少 `checkout` 步骤导致 `gh release create` 报错；发布流水线不再被 macOS runner 排队阻塞
+
 ## v0.1.2
 
 - 修复 Windows 输入法安装：改为通过官方 TSF COM 接口在 HKLM 注册 TIP 与类别，
