@@ -33,6 +33,13 @@ function Install-Machine {
     Copy-Item -Path $dll -Destination $target -Force
     Write-Host "==> 已复制 DLL：$target"
 
+    $settingsSrc = Join-Path $PSScriptRoot 'shurufa-settings.exe'
+    if (Test-Path $settingsSrc) {
+        $settingsDst = Join-Path $installDir 'shurufa-settings.exe'
+        Copy-Item -Path $settingsSrc -Destination $settingsDst -Force
+        Write-Host "==> 已复制设置中心：$settingsDst"
+    }
+
     # 1. COM 组件注册（HKLM）
     $clsidKey = "HKLM:\Software\Classes\CLSID\$clsid"
     New-Item -Path $clsidKey -Force | Out-Null

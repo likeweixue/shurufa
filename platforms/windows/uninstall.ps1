@@ -103,6 +103,7 @@ public static class ShurufaTsfU {
     Remove-Item -Path "HKLM:\Software\Classes\CLSID\$clsid" -Recurse -Force -ErrorAction SilentlyContinue
     $target = Join-Path $env:ProgramFiles 'Shurufa\shurufa_windows.dll'
     Remove-Item -Path $target -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:ProgramFiles 'Shurufa\shurufa-settings.exe') -Force -ErrorAction SilentlyContinue
     Write-Host '==> 已清理系统级注册'
 }
 

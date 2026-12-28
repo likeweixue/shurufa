@@ -34,6 +34,7 @@ Copy-Item -Path (Join-Path $installerDir 'target/release/shurufa-setup.exe') `
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 Copy-Item -Path (Join-Path $dllDir 'shurufa_windows.dll') -Destination (Join-Path $dist 'shurufa_windows.dll') -Force
+Copy-Item -Path $env:SHURUFA_SETTINGS_PATH -Destination (Join-Path $dist 'shurufa-settings.exe') -Force
 foreach ($name in @('install.ps1', 'uninstall.ps1', 'check.ps1', '安装输入法.bat', '卸载输入法.bat', '检查安装.bat', 'install.bat', 'uninstall.bat', 'check.bat')) {
     Copy-Item -Path (Join-Path $root $name) -Destination $dist -Force
 }
