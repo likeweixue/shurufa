@@ -184,14 +184,14 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
     match msg {
         WM_ERASEBKGND => 1,
         WM_PAINT => {
-            let win = ACTIVE_WINDOW.load(Ordering::Acquire) as *mut CandidateWindow;
+            let win = ACTIVE_WINDOW.load(Ordering::Acquire) as *const CandidateWindow;
             if !win.is_null() {
                 (*win).paint(hwnd);
             }
             0
         }
         WM_LBUTTONDOWN => {
-            let win = ACTIVE_WINDOW.load(Ordering::Acquire) as *mut CandidateWindow;
+            let win = ACTIVE_WINDOW.load(Ordering::Acquire) as *const CandidateWindow;
             if !win.is_null() {
                 let x = loword(lparam);
                 let y = hiword(lparam);
@@ -278,7 +278,7 @@ impl CandidateWindow {
             return false;
         }
         self.hwnd = hwnd;
-        ACTIVE_WINDOW.store(hwnd, Ordering::Release);
+        ACTIVE_WINDOW.store(self as *mut Self as *mut c_void, Ordering::Release);
         true
     }
 
@@ -383,6 +383,7 @@ impl CandidateWindow {
 
     pub fn destroy(&mut self) {
         self.hide();
+        ACTIVE_WINDOW.store(ptr::null_mut(), Ordering::Release);
         if !self.hwnd.is_null() {
             unsafe {
                 DestroyWindow(self.hwnd);
@@ -442,7 +443,7 @@ impl CandidateWindow {
         SetBkMode(hdc, TRANSPARENT);
 
         for (i, cand) in self.candidates.iter().enumerate() {
-            let r = self.item_rects[i];
+            let Some(r) = self.item_rects.get(i) else { break };
             let pad = 12;
             if i == 0 {
                 let green = CreateSolidBrush(GREEN_COLOR);

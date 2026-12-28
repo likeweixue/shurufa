@@ -1147,13 +1147,15 @@ unsafe extern "system" fn cf_create_instance(
         return E_NOINTERFACE;
     }
     let service = TextService::new();
+    // 必须移交 Box 所有权，否则函数返回时对象被销毁，TSF 将拿到悬垂指针。
+    let base = Box::into_raw(service);
     let part: *mut c_void = if iid == IID_ITF_TEXT_INPUT_PROCESSOR_EX {
-        &service.tip_ex as *const _ as *mut c_void
+        &mut (*base).tip_ex as *mut _ as *mut c_void
     } else {
-        &service.tip as *const _ as *mut c_void
+        &mut (*base).tip as *mut _ as *mut c_void
     };
     let hr = query_interface(part, &iid, out);
-    // 释放构造时的初始引用，保留 QueryInterface 增加的引用。
+    // 释放构造时的初始引用，保留 QueryInterface 增加的引用供 TSF 持有。
     release(part);
     hr
 }
@@ -1186,7 +1188,7 @@ pub extern "system" fn DllGetClassObject(
             lp_vtbl: &V_CLASS_FACTORY,
             ref_count: 1,
         });
-        let base = &*factory as *const _ as *mut c_void;
+        let base = Box::into_raw(factory) as *mut c_void;
         let hr = cf_query_interface(base, riid, ppv);
         cf_release(base);
         hr

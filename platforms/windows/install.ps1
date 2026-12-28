@@ -81,12 +81,10 @@ public static class ShurufaTsf {
     [DllImport("ole32.dll", PreserveSig = false)]
     private static extern void CoCreateInstance(ref Guid rclsid, IntPtr outer, uint clsctx, ref Guid riid, out IntPtr ppv);
 
+    // 仅声明实际实现的能力：UIELEMENTENABLED / IMMERSIVESUPPORT 需要 ITfUIElement 等接口，
+    // 未实现时声明会导致部分 Windows 版本在切换输入法时崩溃。
     private static readonly string[] Categories = new string[] {
-        "34745C63-B2F0-4784-8B67-5E12C8701A31", // GUID_TFCAT_TIP_KEYBOARD
-        "49D2F9CF-1F5E-11D7-A6D3-00065B84435C", // GUID_TFCAT_TIPCAP_UIELEMENTENABLED
-        "CCF05DD7-4A87-11D7-A6E2-00065B84435C", // GUID_TFCAT_TIPCAP_INPUTMODECOMPARTMENT
-        "13A016DF-560B-46CD-947A-4C3AF1E0E35D", // GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT
-        "25504FB4-7BAB-4BC1-9C69-CF81890F0EF5"  // GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT
+        "34745C63-B2F0-4784-8B67-5E12C8701A31" // GUID_TFCAT_TIP_KEYBOARD
     };
 
     public static void Register(string clsidStr, string profileStr, string desc) {
@@ -163,11 +161,7 @@ public static class ShurufaTsf {
         Set-ItemProperty -Path $profileKey -Name 'Description' -Value '输入法'
         Set-ItemProperty -Path $profileKey -Name 'Enable' -Type DWord -Value 1
         foreach ($cat in @(
-            '{34745C63-B2F0-4784-8B67-5E12C8701A31}',
-            '{49D2F9CF-1F5E-11D7-A6D3-00065B84435C}',
-            '{CCF05DD7-4A87-11D7-A6E2-00065B84435C}',
-            '{13A016DF-560B-46CD-947A-4C3AF1E0E35D}',
-            '{25504FB4-7BAB-4BC1-9C69-CF81890F0EF5}'
+            '{34745C63-B2F0-4784-8B67-5E12C8701A31}' # GUID_TFCAT_TIP_KEYBOARD
         )) {
             New-Item -Path (Join-Path $tipKey "Category\Category\$cat\$clsid") -Force | Out-Null
             New-Item -Path (Join-Path $tipKey "Category\Item\$clsid\$cat") -Force | Out-Null

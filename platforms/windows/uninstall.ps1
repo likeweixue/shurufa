@@ -69,11 +69,7 @@ public static class ShurufaTsfU {
     [DllImport("ole32.dll", PreserveSig = false)]
     private static extern void CoCreateInstance(ref Guid rclsid, IntPtr outer, uint clsctx, ref Guid riid, out IntPtr ppv);
     private static readonly string[] Categories = new string[] {
-        "34745C63-B2F0-4784-8B67-5E12C8701A31",
-        "49D2F9CF-1F5E-11D7-A6D3-00065B84435C",
-        "CCF05DD7-4A87-11D7-A6E2-00065B84435C",
-        "13A016DF-560B-46CD-947A-4C3AF1E0E35D",
-        "25504FB4-7BAB-4BC1-9C69-CF81890F0EF5"
+        "34745C63-B2F0-4784-8B67-5E12C8701A31" // GUID_TFCAT_TIP_KEYBOARD
     };
     public static void Unregister(string clsidStr, string profileStr) {
         Guid clsid = new Guid(clsidStr);
