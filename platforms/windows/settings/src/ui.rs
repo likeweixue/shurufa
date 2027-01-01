@@ -395,7 +395,7 @@ fn paint_about(hdc: win::HDC, s: &State) {
     unsafe {
         txt(hdc, "关于", rect(36, 68, 400, 102), s.font_title, C_TEXT);
         frame(hdc, rect(36, 136, W - 36, 137), C_BORDER);
-        let ver = format!("输入法 v{}", env!("CARGO_PKG_VERSION"));
+        let ver = format!("人民的输入法 v{}", env!("CARGO_PKG_VERSION"));
         txt(hdc, &ver, rect(36, 160, 500, 200), s.font_title, C_TEXT);
         label(hdc, "轻量 · 离线 · 单机 · 零第三方依赖", rect(36, 206, 700, 230), s.font_body, C_MUTED);
 
@@ -845,7 +845,7 @@ pub fn run() {
         let hwnd = win::CreateWindowExW(
             win::WS_EX_TOOLWINDOW,
             class_name.as_ptr(),
-            win::wide("输入法 设置").as_ptr(),
+            win::wide("人民的输入法 设置").as_ptr(),
             win::WS_POPUP | win::WS_VISIBLE,
             (sx - W) / 2,
             (sy - H) / 2,

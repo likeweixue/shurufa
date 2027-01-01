@@ -388,7 +388,7 @@ pub mod registry {
     pub fn register_with_path(dll_path: &str) -> std::io::Result<()> {
         let clsid_root = format!("Software\\Classes\\CLSID\\{CLSID_SHURUFA}");
         let clsid_key = create_key(&clsid_root)?;
-        set_string(clsid_key, "", "输入法 (WorkBuddy & likeweixue)")?;
+        set_string(clsid_key, "", "人民的输入法 (WorkBuddy & likeweixue)")?;
         unsafe { RegCloseKey(clsid_key) };
 
         let inproc = format!("{clsid_root}\\InprocServer32");
@@ -410,8 +410,8 @@ pub mod registry {
             LANGID_ZH_CN
         );
         let profile_key = create_key(&profile)?;
-        set_string(profile_key, "DisplayName", "输入法")?;
-        set_string(profile_key, "Description", "WorkBuddy & likeweixue 轻量离线拼音输入法")?;
+        set_string(profile_key, "DisplayName", "人民的输入法")?;
+        set_string(profile_key, "Description", "人民的输入法 · WorkBuddy & likeweixue 轻量离线拼音输入法")?;
         set_dword(profile_key, "Enable", 1)?;
         unsafe { RegCloseKey(profile_key) };
 

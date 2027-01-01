@@ -11,7 +11,7 @@ pub const CLSID_STR: &str = "{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}";
 pub const PROFILE_STR: &str = "{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}";
 const TIP_ID: &str = "0804:{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}{3C8F1A56-2B74-4D90-A5E3-7C1B9F2D6A84}";
 const UNINSTALL_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ShurufaIME";
-const APP_NAME: &str = "输入法 (WorkBuddy & likeweixue)";
+const APP_NAME: &str = "人民的输入法 (WorkBuddy & likeweixue)";
 /// 由 build.rs 嵌入的设置中心（本地类型检查时为空）。
 const SETTINGS_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shurufa-settings.exe"));
 
@@ -193,7 +193,7 @@ fn register_com_and_tsf(dll_path: &Path, add: bool) -> Result<(), String> {
         if hr == win::S_OK && !raw.is_null() {
             let profiles = raw as *mut ComObject<ProfilesVtbl>;
             let vtbl = &*(*profiles).lp_vtbl;
-            let desc = win::wide("输入法");
+            let desc = win::wide("人民的输入法");
             if add {
                 (vtbl.register)(raw, &clsid);
                 (vtbl.add_language_profile)(

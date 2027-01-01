@@ -1,4 +1,4 @@
-﻿# 输入法 · Windows 系统输入法卸载脚本
+﻿# 人民的输入法 · Windows 系统输入法卸载脚本
 param(
     [switch]$MachineOnly,
     [switch]$UserOnly
@@ -121,5 +121,5 @@ if ($UserOnly) {
         ) -Verb RunAs -Wait -PassThru
         if ($p.ExitCode -ne 0) { Write-Host "机器级清理未完成（退出码 $($p.ExitCode)）" -ForegroundColor Yellow }
     }
-    Write-Host '已卸载 输入法。' -ForegroundColor Green
+    Write-Host '已卸载 人民的输入法。' -ForegroundColor Green
 }

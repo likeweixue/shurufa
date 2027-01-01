@@ -58,7 +58,7 @@ jobs:
       - name: 打包
         run: |
           cargo build --release -p shurufa-cli
-          (cd platforms/macos/build && zip -qr "$GITHUB_WORKSPACE/shurufa-macos.zip" "输入法.app")
+          (cd platforms/macos/build && zip -qr "$GITHUB_WORKSPACE/shurufa-macos.zip" "人民的输入法.app")
           (cd target/release && zip -q "$GITHUB_WORKSPACE/shurufa-cli-macos-arm64.zip" shurufa-cli)
       - uses: actions/upload-artifact@v4
         with:
@@ -141,5 +141,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" release-assets/* \
-            --title "输入法 $GITHUB_REF_NAME" \
+            --title "人民的输入法 $GITHUB_REF_NAME" \
             --generate-notes

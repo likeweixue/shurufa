@@ -12,7 +12,7 @@ use shurufa_core::{Engine, FeedResult};
 
 type AppResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-const BANNER: &str = "输入法 · 轻量离线拼音引擎";
+const BANNER: &str = "人民的输入法 · 轻量离线拼音引擎";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();

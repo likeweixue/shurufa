@@ -1,4 +1,4 @@
-﻿# 输入法 · Windows 系统输入法安装脚本
+﻿# 人民的输入法 · Windows 系统输入法安装脚本
 # 1) 机器级：HKLM COM + TSF TIP 与类别注册（需要管理员，脚本会自动请求）
 # 2) 用户级：把输入法加入当前用户的语言/键盘列表，使 Win+空格 可见
 param(
@@ -43,7 +43,7 @@ function Install-Machine {
     # 1. COM 组件注册（HKLM）
     $clsidKey = "HKLM:\Software\Classes\CLSID\$clsid"
     New-Item -Path $clsidKey -Force | Out-Null
-    Set-ItemProperty -Path $clsidKey -Name '(default)' -Value '输入法 (WorkBuddy & likeweixue)'
+    Set-ItemProperty -Path $clsidKey -Name '(default)' -Value '人民的输入法 (WorkBuddy & likeweixue)'
     $inprocKey = Join-Path $clsidKey 'InprocServer32'
     New-Item -Path $inprocKey -Force | Out-Null
     Set-ItemProperty -Path $inprocKey -Name '(default)' -Value $target
@@ -158,14 +158,14 @@ public static class ShurufaTsf {
     }
 
     try {
-        [ShurufaTsf]::Register($clsid, $profile, '输入法')
+        [ShurufaTsf]::Register($clsid, $profile, '人民的输入法')
         Write-Host '==> 已通过 TSF 接口注册输入法配置与类别'
     } catch {
         Write-Host "==> TSF 接口注册失败，回退到直接写注册表：$($_.Exception.Message)" -ForegroundColor Yellow
         $tipKey = "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$clsid"
         $profileKey = Join-Path $tipKey "LanguageProfile\$langId\$profile"
         New-Item -Path $profileKey -Force | Out-Null
-        Set-ItemProperty -Path $profileKey -Name 'Description' -Value '输入法'
+        Set-ItemProperty -Path $profileKey -Name 'Description' -Value '人民的输入法'
         Set-ItemProperty -Path $profileKey -Name 'Enable' -Type DWord -Value 1
         foreach ($cat in @(
             '{34745C63-B2F0-4784-8B67-5E12C8701A31}' # GUID_TFCAT_TIP_KEYBOARD
@@ -228,7 +228,7 @@ public static class ShurufaLayout {
     if ($final) {
         Write-Host '✓ 安装成功：输入法已加入当前用户输入法列表' -ForegroundColor Green
     } else {
-        Write-Host '⚠ 未能确认输入法已启用，请手动到 设置 → 时间和语言 → 语言 → 中文选项 → 键盘 → 添加键盘 中选择「输入法」' -ForegroundColor Yellow
+        Write-Host '⚠ 未能确认输入法已启用，请手动到 设置 → 时间和语言 → 语言 → 中文选项 → 键盘 → 添加键盘 中选择「人民的输入法」' -ForegroundColor Yellow
     }
 }
 
@@ -250,7 +250,7 @@ if ($UserOnly) {
     }
     Install-User
     Write-Host ''
-    Write-Host '请按 Win + 空格 切换到「中文(简体，中国) → 输入法」。' -ForegroundColor Cyan
+    Write-Host '请按 Win + 空格 切换到「中文(简体，中国) → 人民的输入法」。' -ForegroundColor Cyan
     Write-Host '若列表未立即刷新，注销并重新登录一次即可。' -ForegroundColor Cyan
     Write-Host '若仍看不到，可运行同目录的 检查安装.bat 查看诊断结果。' -ForegroundColor Cyan
 }

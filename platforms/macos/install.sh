@@ -3,8 +3,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-APP="$ROOT/platforms/macos/build/输入法.app"
-DEST="$HOME/Library/Input Methods/输入法.app"
+APP="$ROOT/platforms/macos/build/人民的输入法.app"
+DEST="$HOME/Library/Input Methods/人民的输入法.app"
 
 if [ ! -d "$APP" ]; then
   echo "未找到 $APP，请先执行 platforms/macos/build.sh" >&2

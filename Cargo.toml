@@ -7,12 +7,12 @@ members = [
 exclude = ["platforms/windows"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 license = "MIT"
 authors = ["WorkBuddy", "likeweixue"]
 repository = "https://github.com/likeweixue/shurufa"
-description = "输入法 —— 轻量、离线、跨平台的 Rust 拼音输入法"
+description = "人民的输入法 —— 轻量、离线、跨平台的 Rust 拼音输入法"
 
 [profile.release]
 opt-level = 2

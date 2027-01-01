@@ -130,9 +130,9 @@ fn icon_from_ico(ico: &[u8]) -> isize {
 fn notify_data(hwnd: HWND, english: bool) -> NotifyIconDataW {
     let mut tip = [0u16; 128];
     let label = if english {
-        "输入法 · 英文"
+        "人民的输入法 · 英文"
     } else {
-        "输入法 · 中文（拼音）"
+        "人民的输入法 · 中文（拼音）"
     };
     let w = wide(label);
     let n = w.len().min(tip.len());
@@ -236,7 +236,7 @@ pub fn handle_message(hwnd: HWND, msg: u32, lparam: i32) {
         AppendMenuW(menu, MF_STRING, CMD_OPEN_DICT as usize, dict_label.as_ptr());
         let settings_label = wide("打开设置");
         AppendMenuW(menu, MF_STRING, CMD_SETTINGS as usize, settings_label.as_ptr());
-        let about_label = wide("关于 输入法");
+        let about_label = wide("关于 人民的输入法");
         AppendMenuW(menu, MF_STRING, CMD_ABOUT as usize, about_label.as_ptr());
 
         let mut pos = Point { x: 0, y: 0 };

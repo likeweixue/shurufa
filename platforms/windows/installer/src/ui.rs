@@ -200,7 +200,7 @@ unsafe fn paint(hwnd: HWND) {
     fill(hdc, rect(2, 2, W - 2, H - 2), C_BORDER);
     fill(hdc, rect(SHADOW, SHADOW, W - SHADOW, H - SHADOW), C_WHITE);
 
-    text(hdc, "输入法", rect(36, 26, 300, 62), st.font_title, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
+    text(hdc, "人民的输入法", rect(36, 26, 300, 62), st.font_title, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
     text(hdc, "轻量 · 离线 · 单机  |  WorkBuddy & likeweixue", rect(36, 66, W - 36, 88), st.font_small, C_MUTED, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
 
     if !st.uninstall_mode && st.step <= 4 {
@@ -221,7 +221,7 @@ unsafe fn paint(hwnd: HWND) {
     if st.uninstall_mode {
         match st.step {
             5 => {
-                text(hdc, "卸载 输入法", rect(36, 130, W - 36, 166), st.font_head, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
+                text(hdc, "卸载 人民的输入法", rect(36, 130, W - 36, 166), st.font_head, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
                 text(
                     hdc,
                     "将移除 TSF 输入法注册、程序文件与卸载登记，\n不保留后台进程，不改动系统其它输入法。",
@@ -244,7 +244,7 @@ unsafe fn paint(hwnd: HWND) {
     } else {
         match st.step {
             0 => {
-                text(hdc, "输入法 —— 轻量离线拼音输入法", rect(36, 156, W - 36, 190), st.font_head, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
+                text(hdc, "人民的输入法 —— 轻量离线拼音输入法", rect(36, 156, W - 36, 190), st.font_head, C_TEXT, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
                 text(
                     hdc,
                     "纯 Rust 编写，无网络请求、无账号登录、无后台常驻进程。\n单文件 TSF 输入法，安装后即可在任意应用中使用拼音输入。\n支持全拼、简拼、模糊音与本地词库自动学习。",
@@ -293,7 +293,7 @@ unsafe fn paint(hwnd: HWND) {
                 text(hdc, "安装完成", rect(36, 156, W - 36, 196), st.font_head, C_GREEN, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
                 text(
                     hdc,
-                    "按 Win + 空格，选择「中文(简体，中国) → 输入法」即可开始打字。\n若输入法列表未立即刷新，注销并重新登录一次。\n\n输入拼音：空格 / 1-9 选词，Enter 上屏拼音，Esc 取消。",
+                    "按 Win + 空格，选择「中文(简体，中国) → 人民的输入法」即可开始打字。\n若输入法列表未立即刷新，注销并重新登录一次。\n\n输入拼音：空格 / 1-9 选词，Enter 上屏拼音，Esc 取消。",
                     rect(36, 214, W - 36, 360),
                     st.font_body,
                     C_TEXT,
@@ -541,7 +541,7 @@ pub fn run(
         let hwnd = win::CreateWindowExW(
             win::WS_EX_TOOLWINDOW,
             class_name.as_ptr(),
-            win::wide("输入法 安装程序").as_ptr(),
+            win::wide("人民的输入法 安装程序").as_ptr(),
             win::WS_POPUP | win::WS_VISIBLE,
             (sx - W) / 2,
             (sy - H) / 2,

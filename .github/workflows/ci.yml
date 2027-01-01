@@ -32,12 +32,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: 单元测试
         run: cargo test --workspace
-      - name: 构建 输入法.app
+      - name: 构建 人民的输入法.app
         run: ./platforms/macos/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: shurufa-macos
-          path: platforms/macos/build/输入法.app
+          path: platforms/macos/build/人民的输入法.app
 
   windows-tip:
     name: Windows TSF 宿主
