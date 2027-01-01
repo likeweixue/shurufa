@@ -51,6 +51,10 @@ const VK_9: u32 = 0x39;
 const VK_A: u32 = 0x41;
 const VK_Z: u32 = 0x5A;
 const VK_SHIFT: i32 = 0x10;
+const VK_CONTROL: i32 = 0x11;
+const VK_MENU: i32 = 0x12;
+const VK_LWIN: u32 = 0x5B;
+const VK_RWIN: u32 = 0x5C;
 const VK_NUMPAD1: u32 = 0x61;
 const VK_NUMPAD9: u32 = 0x69;
 const VK_OEM_1: u32 = 0xBA; // ;:
@@ -654,6 +658,118 @@ unsafe fn edit_do_edit_session_inner(this: *mut ITfEditSession, ec: u32) -> HRES
     }
 }
 
+// ---------- 自定义快捷键匹配 ----------
+
+fn is_ctrl_vk(vk: u32) -> bool {
+    matches!(vk, 0x11 | 0xA2 | 0xA3)
+}
+fn is_shift_vk(vk: u32) -> bool {
+    matches!(vk, 0x10 | 0xA0 | 0xA1)
+}
+fn is_alt_vk(vk: u32) -> bool {
+    matches!(vk, 0x12 | 0xA4 | 0xA5)
+}
+fn is_win_vk(vk: u32) -> bool {
+    matches!(vk, 0x5B | 0x5C)
+}
+
+fn is_modifier_key(vk: u32) -> bool {
+    is_ctrl_vk(vk) || is_shift_vk(vk) || is_alt_vk(vk) || is_win_vk(vk)
+}
+
+/// 快捷键是否只由修饰键组成（如 `ctrl+shift`）。
+/// 这类组合走「按下记录、抬起触发」路径，且不吞修饰键，避免破坏 Ctrl+Shift+C 等。
+fn shortcut_is_modifier_only(spec: &str) -> bool {
+    let mut has_mod = false;
+    for tok in spec.split('+').map(str::trim).filter(|s| !s.is_empty()) {
+        match tok.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "ctl" | "alt" | "shift" | "win" | "super" | "meta" => {
+                has_mod = true
+            }
+            _ => return false,
+        }
+    }
+    has_mod
+}
+
+fn key_token_to_vk(k: &str) -> Option<u32> {
+    if k.len() == 1 {
+        let b = k.as_bytes()[0].to_ascii_lowercase();
+        if b.is_ascii_lowercase() {
+            return Some(b.to_ascii_uppercase() as u32);
+        }
+        if b.is_ascii_digit() {
+            return Some(b as u32);
+        }
+        return None;
+    }
+    match k {
+        "space" => Some(0x20),
+        "enter" | "return" => Some(0x0D),
+        "tab" => Some(0x09),
+        "esc" | "escape" => Some(0x1B),
+        _ => None,
+    }
+}
+
+fn modifier_held(which: u32) -> bool {
+    unsafe {
+        let down = |vk: i32| GetKeyState(vk) < 0;
+        match which {
+            0 => down(VK_CONTROL) || down(0xA2) || down(0xA3),
+            1 => down(VK_MENU) || down(0xA4) || down(0xA5),
+            2 => down(VK_SHIFT) || down(0xA0) || down(0xA1),
+            3 => down(VK_LWIN as i32) || down(VK_RWIN as i32),
+            _ => false,
+        }
+    }
+}
+
+/// 判断组合键配置（如 `ctrl+shift`、`ctrl+space`）是否在本次按键触发。
+fn shortcut_matches(spec: &str, vk: u32) -> bool {
+    let spec = spec.trim().to_ascii_lowercase();
+    if spec.is_empty() {
+        return false;
+    }
+    let (mut ctrl, mut alt, mut shift, mut win) = (false, false, false, false);
+    let mut key: Option<u32> = None;
+    for tok in spec.split('+').map(str::trim).filter(|s| !s.is_empty()) {
+        match tok {
+            "ctrl" | "control" | "ctl" => ctrl = true,
+            "alt" => alt = true,
+            "shift" => shift = true,
+            "win" | "super" | "meta" => win = true,
+            other => {
+                if let Some(code) = key_token_to_vk(other) {
+                    key = Some(code);
+                }
+            }
+        }
+    }
+    if ctrl && !(modifier_held(0) || is_ctrl_vk(vk)) {
+        return false;
+    }
+    if alt && !(modifier_held(1) || is_alt_vk(vk)) {
+        return false;
+    }
+    if shift && !(modifier_held(2) || is_shift_vk(vk)) {
+        return false;
+    }
+    if win && !(modifier_held(3) || is_win_vk(vk)) {
+        return false;
+    }
+    match key {
+        Some(code) => vk == code,
+        None => {
+            let modifier_count = ctrl as u8 + alt as u8 + shift as u8 + win as u8;
+            if modifier_count < 2 {
+                return false;
+            }
+            is_ctrl_vk(vk) || is_shift_vk(vk) || is_alt_vk(vk) || is_win_vk(vk)
+        }
+    }
+}
+
 // ---------- TextService ----------
 
 pub struct TextService {
@@ -676,6 +792,10 @@ pub struct TextService {
     active: bool,
     cfg_stamp: u64,
     last_cfg_check: Instant,
+    /// 快捷键触发节流，避免长按重复切换。
+    last_shortcut: Option<Instant>,
+    /// 修饰键组合已按下（等待抬起触发快捷键）。
+    shortcut_pending: bool,
 }
 
 impl TextService {
@@ -701,6 +821,8 @@ impl TextService {
             active: false,
             cfg_stamp: 0,
             last_cfg_check: Instant::now() - Duration::from_millis(500),
+            last_shortcut: None,
+            shortcut_pending: false,
         });
         let base = &mut *boxed as *mut Self;
         boxed.tip.owner = base;
@@ -769,6 +891,8 @@ impl TextService {
         self.thread_mgr = None;
         self.session.clear();
         let _ = self.session.save();
+        self.shortcut_pending = false;
+        self.last_shortcut = None;
         self.active = false;
     }
 
@@ -916,7 +1040,58 @@ impl TextService {
         Some(text.to_string())
     }
 
+    /// 切换中 / 英文输入状态；拼写中则取消当前拼写。
+    fn toggle_language(&mut self) {
+        let next = !crate::tray::is_english();
+        crate::tray::set_english(next);
+        if self.session.is_composing() {
+            self.session.clear();
+            self.request_edit(EditAction::Cancel);
+            self.candidate.hide();
+        }
+    }
+
+    /// 检查并触发自定义快捷键（带普通按键的组合，如 Ctrl+Space）。
+    fn try_shortcut(&mut self, vk: u32) -> bool {
+        let spec = self.session.config().toggle_shortcut.clone();
+        if shortcut_is_modifier_only(&spec) {
+            // 纯修饰键组合由 on_test_key_down / on_key_up 路径处理
+            return false;
+        }
+        if !shortcut_matches(&spec, vk) {
+            return false;
+        }
+        if let Some(t) = self.last_shortcut {
+            if t.elapsed() < Duration::from_millis(600) {
+                return true;
+            }
+        }
+        self.last_shortcut = Some(Instant::now());
+        self.toggle_language();
+        true
+    }
+
+    /// 播放按键音效（仅在开启音效且按键被输入法消费时调用）。
+    fn play_key_sound(&self, vk: u32) {
+        let cfg = self.session.config();
+        if !cfg.sound_enabled {
+            return;
+        }
+        let kind = match vk {
+            VK_SPACE => crate::sound::KIND_SPACE,
+            VK_RETURN => crate::sound::KIND_ENTER,
+            VK_BACK => crate::sound::KIND_BACKSPACE,
+            _ => crate::sound::KIND_KEY,
+        };
+        crate::sound::play(&cfg.sound_pack, kind);
+    }
+
     fn would_eat(&self, vk: u32) -> bool {
+        // 带普通按键的快捷键需要先被吃掉，TSF 才会回调 OnKeyDown。
+        let spec = &self.session.config().toggle_shortcut;
+        if !shortcut_is_modifier_only(spec) && shortcut_matches(spec, vk) {
+            return true;
+        }
         if crate::tray::is_english() && !self.session.is_composing() {
             return false;
         }
@@ -972,9 +1147,13 @@ impl TextService {
 
     fn process_key(&mut self, pic: *mut ITfContext, vk: u32) -> bool {
         self.sync_config();
+        if self.try_shortcut(vk) {
+            return true;
+        }
         if !self.would_eat(vk) {
             return false;
         }
+        self.play_key_sound(vk);
         if let Some(text) = self.cn_punct(vk) {
             self.request_edit(EditAction::Commit(text));
             return true;
@@ -1196,15 +1375,29 @@ unsafe extern "system" fn on_test_key_down(
     }
     *eaten = 0;
     crate::guard(E_FAIL, || unsafe {
-        *eaten = owner_of(this).would_eat(wparam as u32) as i32;
+        let owner = owner_of(this);
+        let vk = wparam as u32;
+        let spec = owner.session.config().toggle_shortcut.clone();
+        if shortcut_is_modifier_only(&spec) {
+            if shortcut_matches(&spec, vk) {
+                // 修饰键组合：先记录，抬起时再切换；不吞掉修饰键本身。
+                owner.shortcut_pending = true;
+                return S_OK;
+            }
+            if owner.shortcut_pending && !is_modifier_key(vk) {
+                // 期间按了其他键（如 Ctrl+Shift+C），取消本次快捷键。
+                owner.shortcut_pending = false;
+            }
+        }
+        *eaten = owner.would_eat(vk) as i32;
         S_OK
     })
 }
 
 unsafe extern "system" fn on_test_key_up(
-    _this: *mut c_void,
+    this: *mut c_void,
     _pic: *mut ITfContext,
-    _wparam: WPARAM,
+    wparam: WPARAM,
     _lparam: LPARAM,
     eaten: *mut i32,
 ) -> HRESULT {
@@ -1212,7 +1405,17 @@ unsafe extern "system" fn on_test_key_up(
         return E_POINTER;
     }
     *eaten = 0;
-    S_OK
+    crate::guard(E_FAIL, || unsafe {
+        let owner = owner_of(this);
+        let vk = wparam as u32;
+        if owner.shortcut_pending && is_modifier_key(vk) {
+            let spec = owner.session.config().toggle_shortcut.clone();
+            if shortcut_is_modifier_only(&spec) && shortcut_matches(&spec, vk) {
+                *eaten = 1;
+            }
+        }
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_key_down(
@@ -1233,7 +1436,7 @@ unsafe extern "system" fn on_key_down(
 }
 
 unsafe extern "system" fn on_key_up(
-    _this: *mut c_void,
+    this: *mut c_void,
     _pic: *mut ITfContext,
     _wparam: WPARAM,
     _lparam: LPARAM,
@@ -1243,7 +1446,15 @@ unsafe extern "system" fn on_key_up(
         return E_POINTER;
     }
     *eaten = 0;
-    S_OK
+    crate::guard(E_FAIL, || unsafe {
+        let owner = owner_of(this);
+        if owner.shortcut_pending {
+            owner.shortcut_pending = false;
+            owner.toggle_language();
+            *eaten = 1;
+        }
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_preserved_key(
@@ -1439,21 +1650,13 @@ pub(crate) fn on_tray_action(cmd: u32) {
     unsafe {
         let tsf = &mut *(base as *mut TextService);
         match cmd {
-            crate::tray::CMD_TOGGLE => {
-                let next = !crate::tray::is_english();
-                crate::tray::set_english(next);
-                if tsf.session.is_composing() {
-                    tsf.session.clear();
-                    tsf.request_edit(EditAction::Cancel);
-                    tsf.candidate.hide();
-                }
-            }
+            crate::tray::CMD_TOGGLE => tsf.toggle_language(),
             crate::tray::CMD_OPEN_DICT => crate::tray::open_dict_dir(),
             crate::tray::CMD_PUNCT => {
                 crate::statusbar::set_cn_punct(!crate::statusbar::is_cn_punct());
             }
             crate::tray::CMD_ABOUT => {
-                let msg = "输入法 v0.4.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let msg = "输入法 v0.5.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
                 let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
                 let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
                 MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);

@@ -4,6 +4,8 @@
 // 与安装程序共用一套零依赖 Win32 声明。
 #[path = "../../installer/src/win.rs"]
 mod win;
+#[path = "../../src/sound.rs"]
+mod sound;
 mod ui;
 
 fn main() {

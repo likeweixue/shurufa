@@ -20,6 +20,7 @@ pub type DWORD = u32;
 
 pub const S_OK: i32 = 0;
 pub const SW_SHOWNORMAL: i32 = 1;
+pub const SW_SHOW: i32 = 5;
 pub const SW_HIDE: i32 = 0;
 pub const WM_DESTROY: u32 = 0x0002;
 pub const WM_PAINT: u32 = 0x000F;
@@ -31,6 +32,8 @@ pub const WM_CTLCOLOREDIT: u32 = 0x0133;
 pub const WM_ERASEBKGND: u32 = 0x0014;
 pub const WM_SETFONT: u32 = 0x0030;
 pub const WM_KEYDOWN: u32 = 0x0100;
+pub const WM_KEYUP: u32 = 0x0101;
+pub const WM_SYSKEYDOWN: u32 = 0x0104;
 pub const VK_RETURN: usize = 0x0D;
 pub const VK_ESCAPE: usize = 0x1B;
 
@@ -205,6 +208,8 @@ extern "system" {
     pub fn GetWindowTextW(hwnd: HWND, buf: *mut u16, max: i32) -> i32;
     pub fn SetWindowTextW(hwnd: HWND, text: *const u16) -> i32;
     pub fn SetForegroundWindow(hwnd: HWND) -> i32;
+    pub fn SetFocus(hwnd: HWND) -> HWND;
+    pub fn GetKeyState(n_virt_key: i32) -> i16;
     pub fn CreatePopupMenu() -> HMENU;
     pub fn AppendMenuW(menu: HMENU, flags: u32, id: usize, text: *const u16) -> i32;
     pub fn TrackPopupMenu(

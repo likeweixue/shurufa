@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config::{Config, PinyinScheme};
 use crate::dict::{Dictionary, Entry};
+use crate::phrases::Phrase;
 use crate::pinyin::{canonical, normalize_input};
 
 /// 一个候选词。
@@ -31,6 +32,7 @@ pub enum FeedResult {
 pub struct Engine {
     dict: Dictionary,
     config: Config,
+    phrases: Vec<Phrase>,
     data_dir: PathBuf,
     buffer: String,
     matches: Vec<Candidate>,
@@ -54,10 +56,12 @@ impl Engine {
     pub fn with_data_dir(data_dir: impl AsRef<Path>) -> std::io::Result<Self> {
         let data_dir = data_dir.as_ref().to_path_buf();
         let config = Config::load(&data_dir.join("config.toml"));
+        let phrases = crate::phrases::load(&data_dir.join("phrases.txt"));
         let dict = Dictionary::with_user_file(&data_dir.join("user_dict.txt"))?;
         let mut engine = Self {
             dict,
             config,
+            phrases,
             data_dir,
             buffer: String::new(),
             matches: Vec::new(),
@@ -71,6 +75,17 @@ impl Engine {
     /// 输入一个字符；若不是当前方案的有效编码则连同缓冲一起原样上屏。
     pub fn feed(&mut self, ch: char) -> FeedResult {
         if self.config.english_mode {
+            let mut raw = std::mem::take(&mut self.buffer);
+            raw.push(ch);
+            self.clear();
+            return FeedResult::Commit(raw);
+        }
+        if self.config.scheme == PinyinScheme::Wubi {
+            if ch.is_ascii_alphabetic() {
+                self.buffer.push(ch.to_ascii_lowercase());
+                self.recompute();
+                return FeedResult::Composing(self.page_candidates());
+            }
             let mut raw = std::mem::take(&mut self.buffer);
             raw.push(ch);
             self.clear();
@@ -207,16 +222,23 @@ impl Engine {
         &self.config
     }
 
-    /// 从磁盘重新读取配置（不回写文件，便于宿主做无副作用的热更新）。
+    /// 从磁盘重新读取配置与快捷短语（不回写文件，便于宿主做无副作用的热更新）。
     /// 返回是否发生变化。
     pub fn reload_config(&mut self) -> bool {
         let cfg = Config::load(&self.data_dir.join("config.toml"));
-        if cfg == self.config {
+        let phrases = crate::phrases::load(&self.data_dir.join("phrases.txt"));
+        if cfg == self.config && phrases == self.phrases {
             return false;
         }
         self.config = cfg;
+        self.phrases = phrases;
         self.recompute();
         true
+    }
+
+    /// 当前快捷短语列表。
+    pub fn phrases(&self) -> &[Phrase] {
+        &self.phrases
     }
 
     pub fn set_config(&mut self, config: Config) {
@@ -248,28 +270,76 @@ impl Engine {
             self.matches.clear();
             return;
         }
-        let normalized = normalize_input(&self.buffer);
-        let query = match self.config.scheme {
-            PinyinScheme::Quanpin => normalized,
-            PinyinScheme::Shuangpin => crate::shuangpin::decode(&normalized),
+        // 快捷短语：输入与短语编码完全一致时，短语排在候选最前。
+        let raw = normalize_input(&self.buffer).to_ascii_lowercase();
+        let mut phrase_cands: Vec<Candidate> = self
+            .phrases
+            .iter()
+            .filter(|p| p.code == raw)
+            .map(|p| Candidate {
+                text: p.text.clone(),
+                pinyin: p.code.clone(),
+                weight: 9999.0,
+                score: 1.0e9,
+                is_user: false,
+            })
+            .collect();
+        let mut scored = match self.config.scheme {
             PinyinScheme::Nine => {
                 let digits: String = self
                     .buffer
                     .chars()
                     .filter(|c| ('2'..='9').contains(c))
                     .collect();
-                if digits.is_empty() {
-                    self.matches.clear();
-                    return;
+                if digits.is_empty() || digits.len() > 32 {
+                    Vec::new()
+                } else {
+                    self.score_t9(&digits)
                 }
-                self.recompute_t9(&digits);
-                return;
+            }
+            PinyinScheme::Wubi => {
+                let query: String = self
+                    .buffer
+                    .chars()
+                    .filter(|c| c.is_ascii_lowercase())
+                    .collect();
+                if query.is_empty() || query.len() > 4 {
+                    Vec::new()
+                } else {
+                    self.score_wubi(&query)
+                }
+            }
+            PinyinScheme::Quanpin | PinyinScheme::Shuangpin => {
+                let normalized = normalize_input(&self.buffer);
+                let query = match self.config.scheme {
+                    PinyinScheme::Shuangpin => crate::shuangpin::decode(&normalized),
+                    _ => normalized,
+                };
+                if query.is_empty() || query.len() > 64 {
+                    Vec::new()
+                } else {
+                    self.score_pinyin(&query)
+                }
             }
         };
-        if query.is_empty() || query.len() > 64 {
-            self.matches.clear();
-            return;
+        scored.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(b.weight.total_cmp(&a.weight))
+                .then(a.text.cmp(&b.text))
+        });
+        scored.truncate(200);
+        if !phrase_cands.is_empty() {
+            phrase_cands.append(&mut scored);
+            phrase_cands.truncate(250);
+            self.matches = phrase_cands;
+        } else {
+            self.matches = scored;
         }
+    }
+
+    /// 全拼 / 双拼候选：只扫描首字母相关的词条桶。
+    fn score_pinyin(&self, query: &str) -> Vec<Candidate> {
         let fuzzy = self.config.fuzzy_pinyin;
         let first = query.chars().next().unwrap_or('\0');
         // 只扫描首字母相关的词条桶（模糊音 n/l 互通时补一桶），
@@ -280,12 +350,12 @@ impl Engine {
             buckets.push(self.dict.initial_bucket(if first == 'n' { 'l' } else { 'n' }));
         }
         let entries = self.dict.entries();
-        let mut scored: Vec<Candidate> = buckets
+        buckets
             .iter()
             .flat_map(|bucket| bucket.iter().copied())
             .filter_map(|idx| {
                 let entry = &entries[idx];
-                let score = match_score(&query, entry, fuzzy)?;
+                let score = match_score(query, entry, fuzzy)?;
                 Some(Candidate {
                     text: entry.word.clone(),
                     pinyin: entry.pinyin(),
@@ -294,22 +364,13 @@ impl Engine {
                     is_user: entry.user,
                 })
             })
-            .collect();
-        scored.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then(b.weight.total_cmp(&a.weight))
-                .then(a.text.cmp(&b.text))
-        });
-        scored.truncate(200);
-        self.matches = scored;
+            .collect()
     }
 
     /// 九键（T9）候选：按数字对应的声母字母取桶，再逐字母比对数字串。
-    fn recompute_t9(&mut self, digits: &str) {
+    fn score_t9(&self, digits: &str) -> Vec<Candidate> {
         let Some(first) = digits.as_bytes().first().copied() else {
-            self.matches.clear();
-            return;
+            return Vec::new();
         };
         let entries = self.dict.entries();
         let mut scored: Vec<Candidate> = Vec::new();
@@ -328,14 +389,21 @@ impl Engine {
                 });
             }
         }
-        scored.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then(b.weight.total_cmp(&a.weight))
-                .then(a.text.cmp(&b.text))
-        });
-        scored.truncate(200);
-        self.matches = scored;
+        scored
+    }
+
+    /// 五笔 86 候选：按编码前缀检索内置码表（长度已由调用方限制在 1-4）。
+    fn score_wubi(&self, query: &str) -> Vec<Candidate> {
+        crate::wubi::lookup(query)
+            .into_iter()
+            .map(|c| Candidate {
+                text: c.word.to_string(),
+                pinyin: c.code.to_string(),
+                weight: c.weight as f64,
+                score: c.score,
+                is_user: false,
+            })
+            .collect()
     }
 }
 
@@ -404,10 +472,10 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
             if cur.is_infinite() {
                 continue;
             }
-            // 简拼：消耗一个首字母
+            // 简拼：消耗一个首字母（权重低于完整音节，避免两字词靠简拼压过精确单音节）
             if qb[pos] as char == initial {
                 let next = (j + 1) * width + pos + 1;
-                best[next] = best[next].max(cur + 5.0);
+                best[next] = best[next].max(cur + 3.0);
             }
             // 全拼：优先精确匹配整个音节
             if query[pos..].starts_with(syllable) {
@@ -431,6 +499,7 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
         }
     }
 
+    let full_phonetic = is_full_pinyin(query, entry);
     let mut top = f64::NEG_INFINITY;
     for j in 1..=n {
         for pos in 1..=query.len() {
@@ -448,9 +517,12 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
             let total = score
                 + j as f64 * 6.0
                 + coverage * 24.0
-                + entry.weight * 0.12 * if full_word { 1.0 } else { 0.35 }
+                + entry.weight * 0.08 * if full_word { 1.0 } else { 0.35 }
                 + if full_word && full_input { 16.0 } else { 0.0 }
                 + if full_input { 8.0 } else { 0.0 }
+                // 输入与整词全拼完全一致时额外加分：单音节「zai」应让「在」压过
+                // 「障碍（z+ai 简拼全拼混合）」这类两字词。
+                + if full_word && full_input && full_phonetic { 30.0 } else { 0.0 }
                 + if entry.user { 30.0 } else { 0.0 };
             top = top.max(total);
         }
@@ -460,6 +532,20 @@ fn match_score(query: &str, entry: &Entry, fuzzy: bool) -> Option<f64> {
     } else {
         Some(top)
     }
+}
+
+/// 输入串是否恰好等于词条全部音节的全拼。
+fn is_full_pinyin(query: &str, entry: &Entry) -> bool {
+    let qb = query.as_bytes();
+    let mut pos = 0usize;
+    for syl in &entry.syllables {
+        let sb = syl.as_bytes();
+        if pos + sb.len() > qb.len() || &qb[pos..pos + sb.len()] != sb {
+            return false;
+        }
+        pos += sb.len();
+    }
+    pos == qb.len()
 }
 
 fn is_pinyin_key(ch: char) -> bool {
@@ -603,6 +689,56 @@ mod tests {
         assert_eq!(e.feed('!'), FeedResult::Commit("64426!".into()));
         // 1 在空闲时原样上屏
         assert_eq!(e.feed('1'), FeedResult::Commit("1".into()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn full_syllable_ranks_above_mixed_two_char_words() {
+        let mut e = isolated_engine();
+        for ch in "zai".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.all_candidates()[0].text, "在");
+        let mut e2 = isolated_engine();
+        for ch in "nihao".chars() {
+            e2.feed(ch);
+        }
+        assert_eq!(e2.all_candidates()[0].text, "你好");
+    }
+
+    #[test]
+    fn quick_phrase_precedes_candidates_and_hot_reloads() {
+        let dir = std::env::temp_dir().join(format!("shurufa_phrase_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("phrases.txt"), "sh\t社会你麻哥，未来无所不能\n").unwrap();
+        let mut e = Engine::with_data_dir(&dir).unwrap();
+        e.feed('s');
+        e.feed('h');
+        assert_eq!(e.all_candidates()[0].text, "社会你麻哥，未来无所不能");
+        assert_eq!(e.select(0).as_deref(), Some("社会你麻哥，未来无所不能"));
+
+        std::fs::write(dir.join("phrases.txt"), "sh\t新的快捷短语\n").unwrap();
+        e.feed('s');
+        e.feed('h');
+        assert!(e.reload_config());
+        assert_eq!(e.all_candidates()[0].text, "新的快捷短语");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wubi_scheme_matches_codes() {
+        let dir = std::env::temp_dir().join(format!("shurufa_wubi_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.toml"), "pinyin_scheme = wubi\n").unwrap();
+        let mut e = Engine::with_data_dir(&dir).unwrap();
+        for ch in "khlg".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.buffer(), "khlg");
+        assert!(e.all_candidates().iter().any(|c| c.text == "中国"));
+        assert_eq!(e.feed('!'), FeedResult::Commit("khlg!".into()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

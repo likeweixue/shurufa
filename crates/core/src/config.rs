@@ -13,6 +13,8 @@ pub enum PinyinScheme {
     Shuangpin,
     /// 九键：数字小键盘 2-9 按九宫格映射（T9）输入拼音。
     Nine,
+    /// 五笔：86 版五笔字型，1-4 位字母编码。
+    Wubi,
 }
 
 impl PinyinScheme {
@@ -21,6 +23,7 @@ impl PinyinScheme {
             Self::Quanpin => "quanpin",
             Self::Shuangpin => "shuangpin",
             Self::Nine => "nine",
+            Self::Wubi => "wubi",
         }
     }
 }
@@ -64,10 +67,16 @@ pub struct Config {
     pub auto_learn: bool,
     /// 是否优先按英文原样输入（不触发拼音候选）。
     pub english_mode: bool,
-    /// 全拼 / 双拼。
+    /// 全拼 / 双拼 / 九键 / 五笔。
     pub scheme: PinyinScheme,
     /// 候选栏样式。
     pub ui_style: UiStyle,
+    /// 键盘按键音效开关。
+    pub sound_enabled: bool,
+    /// 音效音色：red（红轴）/ blue（青轴）/ brown（茶轴）。
+    pub sound_pack: String,
+    /// 切换中英文的快捷键（如 "ctrl+shift"）。
+    pub toggle_shortcut: String,
 }
 
 impl Default for Config {
@@ -79,6 +88,9 @@ impl Default for Config {
             english_mode: false,
             scheme: PinyinScheme::Quanpin,
             ui_style: UiStyle::Modern,
+            sound_enabled: true,
+            sound_pack: "red".into(),
+            toggle_shortcut: "ctrl+shift".into(),
         }
     }
 }
@@ -110,7 +122,22 @@ impl Config {
                         cfg.scheme = match value.to_ascii_lowercase().as_str() {
                             "shuangpin" => PinyinScheme::Shuangpin,
                             "nine" | "jiujian" | "t9" => PinyinScheme::Nine,
+                            "wubi" | "wb" | "wubi86" => PinyinScheme::Wubi,
                             _ => PinyinScheme::Quanpin,
+                        }
+                    }
+                    "sound_enabled" => cfg.sound_enabled = parse_bool(value, cfg.sound_enabled),
+                    "sound_pack" => {
+                        let v = value.trim_matches('"').to_ascii_lowercase();
+                        cfg.sound_pack = match v.as_str() {
+                            "blue" | "brown" | "red" => v,
+                            _ => "red".into(),
+                        };
+                    }
+                    "toggle_shortcut" => {
+                        let v = value.trim_matches('"').trim().to_ascii_lowercase();
+                        if !v.is_empty() && v.len() <= 64 {
+                            cfg.toggle_shortcut = v;
                         }
                     }
                     "ui_style" => {
@@ -142,10 +169,16 @@ impl Config {
                 "auto_learn = {}\n",
                 "# 默认英文输入模式\n",
                 "english_mode = {}\n",
-                "# 拼音方案：quanpin（全拼）/ shuangpin（微软双拼）/ nine（九键）\n",
+                "# 拼音方案：quanpin（全拼）/ shuangpin（微软双拼）/ nine（九键）/ wubi（五笔 86）\n",
                 "pinyin_scheme = {}\n",
                 "# 候选栏样式：modern（现代）/ classic（经典）/ minimal（简约）\n",
                 "ui_style = {}\n",
+                "# 按键音效开关\n",
+                "sound_enabled = {}\n",
+                "# 音色：red（红轴）/ blue（青轴）/ brown（茶轴）\n",
+                "sound_pack = {}\n",
+                "# 切换中英文快捷键（如 ctrl+shift）\n",
+                "toggle_shortcut = {}\n",
             ),
             self.fuzzy_pinyin,
             self.page_size,
@@ -153,6 +186,9 @@ impl Config {
             self.english_mode,
             self.scheme.as_str(),
             self.ui_style.as_str(),
+            self.sound_enabled,
+            self.sound_pack,
+            self.toggle_shortcut,
         );
         fs::write(path, text)
     }
@@ -197,11 +233,17 @@ mod tests {
         cfg.scheme = PinyinScheme::Shuangpin;
         cfg.ui_style = UiStyle::Classic;
         cfg.page_size = 7;
+        cfg.sound_enabled = false;
+        cfg.sound_pack = "blue".into();
+        cfg.toggle_shortcut = "ctrl+space".into();
         cfg.save(&path).unwrap();
         let loaded = Config::load(&path);
         assert_eq!(loaded.scheme, PinyinScheme::Shuangpin);
         assert_eq!(loaded.ui_style, UiStyle::Classic);
         assert_eq!(loaded.page_size, 7);
+        assert!(!loaded.sound_enabled);
+        assert_eq!(loaded.sound_pack, "blue");
+        assert_eq!(loaded.toggle_shortcut, "ctrl+space");
         let _ = fs::remove_dir_all(&dir);
     }
 }
