@@ -16,6 +16,12 @@ mod tray_icons;
 #[cfg(target_os = "windows")]
 mod tsf;
 
+/// 捕获 FFI 边界上的 Rust panic，避免异常跨越 COM 回调导致宿主进程（Chrome 等）直接退出。
+#[cfg(target_os = "windows")]
+pub(crate) fn guard<T>(default: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(default)
+}
+
 use shurufa_core::{Engine, FeedResult};
 
 /// 输入法 CLSID：{B7A4E2C1-9D3F-4E58-8A21-6F1C4D9B7E02}
@@ -34,12 +40,26 @@ pub(crate) const CLSID_SHURUFA_GUID: com::Guid = com::Guid::parse("B7A4E2C1-9D3F
 /// 对核心引擎的安全封装，供 TSF COM 对象持有。
 pub struct ShurufaSession {
     engine: Engine,
+    /// 上次落盘时间；选词路径按节流写盘，避免每次按键同步 IO 拖住宿主进程。
+    last_persist: std::time::Instant,
 }
+
+/// 自动学习词库的最小写盘间隔。
+const SAVE_THROTTLE: std::time::Duration = std::time::Duration::from_secs(20);
 
 impl ShurufaSession {
     pub fn new() -> Self {
+        Self::with_engine(Engine::new())
+    }
+
+    pub fn with_data_dir(dir: impl AsRef<std::path::Path>) -> std::io::Result<Self> {
+        Ok(Self::with_engine(Engine::with_data_dir(dir)?))
+    }
+
+    fn with_engine(engine: Engine) -> Self {
         Self {
-            engine: Engine::new(),
+            engine,
+            last_persist: std::time::Instant::now(),
         }
     }
 
@@ -61,7 +81,11 @@ impl ShurufaSession {
 
     pub fn select(&mut self, index: usize) -> Option<String> {
         let text = self.engine.select(index);
-        let _ = self.engine.save();
+        // 不在按键路径同步写盘：最多每 20 秒落盘一次，切换/失活时强制保存。
+        if self.last_persist.elapsed() >= SAVE_THROTTLE {
+            let _ = self.engine.save();
+            self.last_persist = std::time::Instant::now();
+        }
         text
     }
 
@@ -82,11 +106,12 @@ impl ShurufaSession {
     }
 
     pub fn save(&mut self) -> std::io::Result<()> {
+        self.last_persist = std::time::Instant::now();
         self.engine.save()
     }
 
     pub fn flush(&mut self) {
-        let _ = self.engine.save();
+        let _ = self.save();
     }
 
     pub fn config(&self) -> &shurufa_core::config::Config {
@@ -442,13 +467,34 @@ pub extern "system" fn DllUnregisterServer() -> com::HRESULT {
 mod tests {
     use super::*;
 
+    fn temp_session(tag: &str) -> (ShurufaSession, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("shurufa_session_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        (ShurufaSession::with_data_dir(&dir).unwrap(), dir)
+    }
+
     #[test]
     fn session_basic_flow() {
-        let mut s = ShurufaSession::new();
+        let (mut s, dir) = temp_session("basic");
         for ch in "nihao".chars() {
             assert_eq!(s.feed(ch), None);
         }
         assert!(s.candidates().contains(&"你好".to_string()));
         assert_eq!(s.select(0).as_deref(), Some("你好"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 选词路径不能同步写盘；强制保存（失活时调用）才落盘。
+    #[test]
+    fn select_does_not_block_on_disk() {
+        let (mut s, dir) = temp_session("noblock");
+        for ch in "nihao".chars() {
+            s.feed(ch);
+        }
+        assert_eq!(s.select(0).as_deref(), Some("你好"));
+        assert!(!dir.join("user_dict.txt").exists(), "选词不应同步写盘");
+        s.save().unwrap();
+        assert!(dir.join("user_dict.txt").exists(), "强制保存应落盘");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

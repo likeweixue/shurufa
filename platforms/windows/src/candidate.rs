@@ -101,6 +101,20 @@ const ITEM_GAP: i32 = 6;
 const MAX_SHOWN: usize = 10;
 const ARROW_W: i32 = 30;
 
+// 现代胶囊样式：外框圆角 = 窗高/2，内边距、项间距、上下边距统一为 6，
+// 每个候选项自身也是胶囊（圆角 = 项高/2）。
+const MODERN_PAD: i32 = 6;
+const MODERN_GAP: i32 = 6;
+const MODERN_ITEM_H: i32 = 36;
+const MODERN_WIN_H: i32 = 48;
+const MODERN_RADIUS: i32 = 24;
+const MODERN_ITEM_SIDE: i32 = 14;
+const NUM_GAP: i32 = 6;
+
+const DT_VCENTER: u32 = 0x0000_0004;
+const DT_SINGLELINE: u32 = 0x0000_0020;
+const DT_NOPREFIX: u32 = 0x0000_0800;
+
 /// 点击回调的特殊值：上一页 / 下一页。
 pub const CLICK_PREV_PAGE: usize = usize::MAX;
 pub const CLICK_NEXT_PAGE: usize = usize::MAX - 1;
@@ -171,6 +185,13 @@ extern "system" {
     fn EndPaint(hwnd: HWND, lp_paint: *const PaintStruct) -> i32;
     fn GetClientRect(hwnd: HWND, lp_rect: *mut Rect) -> i32;
     fn GetCursorPos(lp_point: *mut Point) -> i32;
+    fn DrawTextW(
+        hdc: HWND,
+        lpch_text: *const u16,
+        cch_text: i32,
+        lprc: *mut Rect,
+        format: u32,
+    ) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -223,6 +244,10 @@ fn hiword(v: LPARAM) -> i32 {
 }
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> isize {
+    crate::guard(0, || unsafe { wnd_proc_inner(hwnd, msg, wparam, lparam) })
+}
+
+unsafe fn wnd_proc_inner(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> isize {
     match msg {
         WM_ERASEBKGND => 1,
         WM_PAINT => {
@@ -267,7 +292,7 @@ extern "system" {
 /// 各样式的几何参数：(候选行高, 窗口高, 圆角半径, 上行编码区高度)
 fn metrics(style: UiStyle) -> (i32, i32, i32, i32) {
     match style {
-        UiStyle::Modern => (44, 52, 26, 0),
+        UiStyle::Modern => (MODERN_ITEM_H, MODERN_WIN_H, MODERN_RADIUS, 0),
         UiStyle::Classic => (32, 70, 0, 30),
         UiStyle::Minimal => (32, 40, 6, 0),
     }
@@ -401,36 +426,65 @@ impl CandidateWindow {
 
         let (item_h, win_h, radius, header_h) = metrics(self.style);
         let hdc = unsafe { GetDC(self.hwnd) };
+        if hdc.is_null() {
+            return;
+        }
         let font = main_font(self.style);
         let old_font = unsafe { SelectObject(hdc, font) };
 
-        let mut x = PAD_X;
         self.item_rects.clear();
-        for (i, cand) in self.candidates.iter().enumerate() {
-            let label = match self.style {
-                UiStyle::Modern | UiStyle::Minimal => format!("{} {}", i + 1, cand),
-                UiStyle::Classic => format!("{}. {}", i + 1, cand),
-            };
-            let text = wide(&label);
-            let mut size = Size { cx: 0, cy: 0 };
-            unsafe {
-                GetTextExtentPoint32W(hdc, text.as_ptr(), (text.len() - 1) as i32, &mut size);
+        let win_w;
+        if self.style == UiStyle::Modern {
+            // 现代胶囊：左右内边距 = 项间距 = 上下边距 = MODERN_PAD。
+            let mut x = MODERN_PAD;
+            let top = (win_h - item_h) / 2;
+            for (i, cand) in self.candidates.iter().enumerate() {
+                let num = wide(&format!("{}", i + 1));
+                let word = wide(cand);
+                let mut nsize = Size { cx: 0, cy: 0 };
+                let mut wsize = Size { cx: 0, cy: 0 };
+                unsafe {
+                    GetTextExtentPoint32W(hdc, num.as_ptr(), (num.len() - 1) as i32, &mut nsize);
+                    GetTextExtentPoint32W(hdc, word.as_ptr(), (word.len() - 1) as i32, &mut wsize);
+                }
+                let item_w = MODERN_ITEM_SIDE * 2 + nsize.cx + NUM_GAP + wsize.cx;
+                self.item_rects.push(Rect {
+                    left: x,
+                    top,
+                    right: x + item_w,
+                    bottom: top + item_h,
+                });
+                x += item_w + MODERN_GAP;
             }
-            let item_w = size.cx + if self.style == UiStyle::Modern { 24 } else { 12 };
-            self.item_rects.push(Rect {
-                left: x,
-                top: header_h + (win_h - header_h - item_h) / 2,
-                right: x + item_w,
-                bottom: header_h + (win_h - header_h - item_h) / 2 + item_h,
-            });
-            x += item_w + ITEM_GAP;
-        }
-        let arrows = if self.style == UiStyle::Classic && self.page_count > 1 {
-            ARROW_W * 2
+            win_w = x - MODERN_GAP + MODERN_PAD;
         } else {
-            0
-        };
-        let win_w = x - ITEM_GAP + PAD_X + arrows;
+            let mut x = PAD_X;
+            for (i, cand) in self.candidates.iter().enumerate() {
+                let label = match self.style {
+                    UiStyle::Classic => format!("{}. {}", i + 1, cand),
+                    _ => format!("{} {}", i + 1, cand),
+                };
+                let text = wide(&label);
+                let mut size = Size { cx: 0, cy: 0 };
+                unsafe {
+                    GetTextExtentPoint32W(hdc, text.as_ptr(), (text.len() - 1) as i32, &mut size);
+                }
+                let item_w = size.cx + 12;
+                self.item_rects.push(Rect {
+                    left: x,
+                    top: header_h + (win_h - header_h - item_h) / 2,
+                    right: x + item_w,
+                    bottom: header_h + (win_h - header_h - item_h) / 2 + item_h,
+                });
+                x += item_w + ITEM_GAP;
+            }
+            let arrows = if self.style == UiStyle::Classic && self.page_count > 1 {
+                ARROW_W * 2
+            } else {
+                0
+            };
+            win_w = x - ITEM_GAP + PAD_X + arrows;
+        }
         self.win_w = win_w;
         self.win_h = win_h;
 
@@ -562,25 +616,55 @@ impl CandidateWindow {
         SelectObject(hdc, old);
         DeleteObject(bg);
 
-        let (item_h, _, _, _) = metrics(UiStyle::Modern);
         for (i, cand) in self.candidates.iter().enumerate() {
             let Some(r) = self.item_rects.get(i) else { break };
+            let item_h = r.bottom - r.top;
             if i == 0 {
                 let green = CreateSolidBrush(C_GREEN);
                 let old = SelectObject(hdc, green);
-                // 绿色背景也是胶囊（圆角 = 高度）
+                // 选中项独立成胶囊，圆角直径 = 项高。
                 RoundRect(hdc, r.left, r.top, r.right, r.bottom, item_h, item_h);
                 SelectObject(hdc, old);
                 DeleteObject(green);
             }
             let num = wide(&format!("{}", i + 1));
-            SetTextColor(hdc, if i == 0 { C_WHITE } else { C_NUM_MUTED });
-            TextOutW(hdc, r.left + 12, r.top + 10, num.as_ptr(), (num.len() - 1) as i32);
-            let mut num_size = Size { cx: 0, cy: 0 };
-            GetTextExtentPoint32W(hdc, num.as_ptr(), (num.len() - 1) as i32, &mut num_size);
             let word = wide(cand);
+            let mut nsize = Size { cx: 0, cy: 0 };
+            let mut wsize = Size { cx: 0, cy: 0 };
+            GetTextExtentPoint32W(hdc, num.as_ptr(), (num.len() - 1) as i32, &mut nsize);
+            GetTextExtentPoint32W(hdc, word.as_ptr(), (word.len() - 1) as i32, &mut wsize);
+            // 数字与词整体在胶囊内水平居中、垂直居中。
+            let total = nsize.cx + NUM_GAP + wsize.cx;
+            let text_left = r.left + (r.right - r.left - total) / 2;
+            SetTextColor(hdc, if i == 0 { C_WHITE } else { C_NUM_MUTED });
+            let mut nr = Rect {
+                left: text_left,
+                top: r.top,
+                right: text_left + nsize.cx + 2,
+                bottom: r.bottom,
+            };
+            DrawTextW(
+                hdc,
+                num.as_ptr(),
+                (num.len() - 1) as i32,
+                &mut nr,
+                DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+            );
             SetTextColor(hdc, if i == 0 { C_WHITE } else { C_TEXT_MUTED });
-            TextOutW(hdc, r.left + 12 + num_size.cx + 8, r.top + 10, word.as_ptr(), (word.len() - 1) as i32);
+            let word_left = text_left + nsize.cx + NUM_GAP;
+            let mut wr = Rect {
+                left: word_left,
+                top: r.top,
+                right: word_left + wsize.cx + 2,
+                bottom: r.bottom,
+            };
+            DrawTextW(
+                hdc,
+                word.as_ptr(),
+                (word.len() - 1) as i32,
+                &mut wr,
+                DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+            );
         }
     }
 

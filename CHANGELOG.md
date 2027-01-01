@@ -1,5 +1,15 @@
 # 更新日志
 
+## v0.4.0
+
+- **修复 Chrome 等应用打字几个词后卡死并自动退出（重要）**：TSF 回调里对「借用」的 COM 指针误用 `ComPtr::from_raw(...).clone()`，`clone()` 加的引用被临时对象析构抵消，实际每次按键多调用一次 `Release()`；`ITfContext` / `ITfThreadMgr` 引用计数被偷减，几次输入后上下文被提前释放、宿主进程崩溃。现改为 `ComPtr::add_ref_from_raw()` 正确加引用
+- **修复 `ITfTextInputProcessorEx` 虚表缺槽**：补全继承自 `ITfTextInputProcessor` 的 `Activate` / `Deactivate` 槽位（之前 `ActivateEx` 位于第 4 槽，TSF 调用会读到错误函数指针）
+- **编辑会话改堆分配 + 正确 COM 引用计数**（支持 TSF 异步调度，不再使用栈上临时对象），并改为 `TF_ES_ASYNCDONTCARE` 避免同步回调重入
+- **按键路径不再同步写盘**：选词 / 上屏不再每次 `serialize_user + fs::write`；自动学习词库改为最多 20 秒节流保存一次，失活/卸载时强制落盘
+- **FFI 边界加 `catch_unwind` 防护**，`panic` 策略改回 `unwind`：输入法内部异常不再直接带走宿主进程；release 优化级别调到 `opt-level = 2` 提升按键路径速度
+- **现代样式改为等间距苹果胶囊**：外框圆角 = 窗高/2、内边距与项间距统一为 6px，每个候选项自身为独立胶囊（圆角 = 项高/2），数字与词在胶囊内水平、垂直居中；设置页预览同步更新
+- **新增九键拼音（T9）**：设置中心「拼音方案」新增「九键」；用**右侧数字小键盘 2–9** 按九宫格映射输入（2=abc、3=def、4=ghi、5=jkl、6=mno、7=pqrs、8=tuv、9=wxyz），主键盘 1–9 仍用于选词；`pinyin_scheme = nine`
+
 ## v0.3.0
 
 - **修复打字卡顿 / Chrome 输入几个字后自动退出（重要）**：完全版 6 万词条下，`Dictionary::upsert` 是线性查找，加载词库退化为 O(n²)；`Engine::recompute` 每次按键又对全量词条做堆分配动态规划。DLL 被加载到每个应用进程（含 Chrome 多进程），初始化与每次按键都造成秒级卡顿，宿主进程被判定无响应而退出。现改为哈希索引去重（O(n) 加载）、按首字母倒排索引缩小查询集、固定栈上 DP 表（零堆分配），并缓存候选栏 GDI 字体；完全版 release 下初始化 + 14 次按键合计 0.24s

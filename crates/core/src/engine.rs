@@ -68,9 +68,34 @@ impl Engine {
         Ok(engine)
     }
 
-    /// 输入一个字符；若不是拼音字母则连同当前拼音缓冲一起原样上屏。
+    /// 输入一个字符；若不是当前方案的有效编码则连同缓冲一起原样上屏。
     pub fn feed(&mut self, ch: char) -> FeedResult {
-        if self.config.english_mode || !is_pinyin_key(ch) {
+        if self.config.english_mode {
+            let mut raw = std::mem::take(&mut self.buffer);
+            raw.push(ch);
+            self.clear();
+            return FeedResult::Commit(raw);
+        }
+        if self.config.scheme == PinyinScheme::Nine {
+            if ('1'..='9').contains(&ch) {
+                if ch == '1' {
+                    // 九键 1 没有对应字母：拼写中忽略，空闲时按原样输出。
+                    if self.buffer.is_empty() {
+                        return FeedResult::Commit("1".into());
+                    }
+                    return FeedResult::Composing(self.page_candidates());
+                }
+                self.buffer.push(ch);
+                self.recompute();
+                return FeedResult::Composing(self.page_candidates());
+            }
+            // 九键之外的字符：把数字编码原样上屏并附带该字符。
+            let mut raw = std::mem::take(&mut self.buffer);
+            raw.push(ch);
+            self.clear();
+            return FeedResult::Commit(raw);
+        }
+        if !is_pinyin_key(ch) {
             let mut raw = std::mem::take(&mut self.buffer);
             raw.push(ch);
             self.clear();
@@ -227,6 +252,19 @@ impl Engine {
         let query = match self.config.scheme {
             PinyinScheme::Quanpin => normalized,
             PinyinScheme::Shuangpin => crate::shuangpin::decode(&normalized),
+            PinyinScheme::Nine => {
+                let digits: String = self
+                    .buffer
+                    .chars()
+                    .filter(|c| ('2'..='9').contains(c))
+                    .collect();
+                if digits.is_empty() {
+                    self.matches.clear();
+                    return;
+                }
+                self.recompute_t9(&digits);
+                return;
+            }
         };
         if query.is_empty() || query.len() > 64 {
             self.matches.clear();
@@ -266,6 +304,78 @@ impl Engine {
         scored.truncate(200);
         self.matches = scored;
     }
+
+    /// 九键（T9）候选：按数字对应的声母字母取桶，再逐字母比对数字串。
+    fn recompute_t9(&mut self, digits: &str) {
+        let Some(first) = digits.as_bytes().first().copied() else {
+            self.matches.clear();
+            return;
+        };
+        let entries = self.dict.entries();
+        let mut scored: Vec<Candidate> = Vec::new();
+        for letter in crate::t9::letters_of(first).chars() {
+            for &idx in self.dict.initial_bucket(letter) {
+                let entry = &entries[idx];
+                let Some(score) = t9_score(digits, entry) else {
+                    continue;
+                };
+                scored.push(Candidate {
+                    text: entry.word.clone(),
+                    pinyin: entry.pinyin(),
+                    weight: entry.weight,
+                    score,
+                    is_user: entry.user,
+                });
+            }
+        }
+        scored.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(b.weight.total_cmp(&a.weight))
+                .then(a.text.cmp(&b.text))
+        });
+        scored.truncate(200);
+        self.matches = scored;
+    }
+}
+
+/// 九键数字串与词条拼音的匹配得分；`None` 表示不匹配。
+///
+/// 输入数字必须完整匹配词条拼音从开头起的连续字母；打到完整音节边界或覆盖整词时加分。
+fn t9_score(digits: &str, entry: &Entry) -> Option<f64> {
+    let qb = digits.as_bytes();
+    if qb.is_empty() || entry.syllables.is_empty() {
+        return None;
+    }
+    let mut pos = 0usize;
+    let mut total = 0usize;
+    let mut boundary_hit = false;
+    for syl in &entry.syllables {
+        for &b in syl.as_bytes() {
+            total += 1;
+            if pos < qb.len() {
+                if crate::t9::digit_of(b) != qb[pos] {
+                    return None;
+                }
+                pos += 1;
+            }
+        }
+        if total == qb.len() {
+            boundary_hit = true;
+        }
+    }
+    if pos != qb.len() {
+        return None;
+    }
+    let covers_word = pos == total;
+    let coverage = pos as f64 / total as f64;
+    Some(
+        coverage * 40.0
+            + if boundary_hit { 18.0 } else { 0.0 }
+            + if covers_word { 22.0 } else { 0.0 }
+            + entry.weight * 0.12
+            + if entry.user { 30.0 } else { 0.0 },
+    )
 }
 
 /// 计算输入串与词条拼音的最优匹配得分；`None` 表示不匹配。
@@ -468,6 +578,31 @@ mod tests {
         }
         assert_eq!(e.buffer(), "nihk");
         assert_eq!(e.all_candidates()[0].text, "你好");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn nine_key_feed_matches_pinyin() {
+        let dir = std::env::temp_dir().join(format!("shurufa_t9_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.toml"), "pinyin_scheme = nine\n").unwrap();
+        let mut e = Engine::with_data_dir(&dir).unwrap();
+        // 64 = ni：应出现「你」等候选
+        e.feed('6');
+        e.feed('4');
+        assert!(e.all_candidates().iter().any(|c| c.text == "你"));
+        // 64426 = nihao → 你好
+        for ch in "426".chars() {
+            e.feed(ch);
+        }
+        assert_eq!(e.buffer(), "64426");
+        assert!(!e.all_candidates().is_empty());
+        assert!(e.all_candidates().iter().any(|c| c.text == "你好"));
+        // 非数字字符：数字串原样上屏并带上该字符
+        assert_eq!(e.feed('!'), FeedResult::Commit("64426!".into()));
+        // 1 在空闲时原样上屏
+        assert_eq!(e.feed('1'), FeedResult::Commit("1".into()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

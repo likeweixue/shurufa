@@ -33,7 +33,8 @@ pub const IID_ITF_EDIT_SESSION: Guid = Guid::parse("AA80E803-2021-11D2-93E0-0060
 pub const IID_ITF_THREAD_MGR: Guid = Guid::parse("AA80E801-2021-11D2-93E0-0060B067B86E");
 
 const TF_DEFAULT_SELECTION: u32 = 0xFFFF_FFFF;
-const TF_ES_SYNC: u32 = 0x1;
+// TF_ES_ASYNCDONTCARE = 0x0：由 TSF 决定同步或异步执行编辑会话
+const TF_ES_ASYNCDONTCARE: u32 = 0x0;
 const TF_ES_READWRITE: u32 = 0x6;
 const TF_AE_END: u32 = 2;
 
@@ -50,6 +51,8 @@ const VK_9: u32 = 0x39;
 const VK_A: u32 = 0x41;
 const VK_Z: u32 = 0x5A;
 const VK_SHIFT: i32 = 0x10;
+const VK_NUMPAD1: u32 = 0x61;
+const VK_NUMPAD9: u32 = 0x69;
 const VK_OEM_1: u32 = 0xBA; // ;:
 const VK_OEM_COMMA: u32 = 0xBC; // ,<
 const VK_OEM_PERIOD: u32 = 0xBE; // .>
@@ -242,6 +245,8 @@ pub struct ITfTextInputProcessorExVtbl {
     pub query_interface: crate::com::QueryInterfaceFn,
     pub add_ref: crate::com::AddRefFn,
     pub release: crate::com::ReleaseFn,
+    pub activate: unsafe extern "system" fn(*mut c_void, *mut ITfThreadMgr, u32) -> HRESULT,
+    pub deactivate: unsafe extern "system" fn(*mut c_void) -> HRESULT,
     pub activate_ex: unsafe extern "system" fn(*mut c_void, *mut ITfThreadMgr, u32, u32) -> HRESULT,
 }
 
@@ -391,9 +396,27 @@ enum EditAction {
 #[repr(C)]
 struct EditSession {
     lp_vtbl: *const ITfEditSessionVtbl,
+    ref_count: u32,
     service: *mut TextService,
+    /// EditSession 自己持有一份 context 引用，避免异步执行时上下文已被释放。
     context: *mut ITfContext,
-    action: EditAction,
+    action: Option<EditAction>,
+}
+
+impl Drop for EditSession {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.context.is_null() {
+                ((*ITfContext::unknown_vtbl(self.context)).release)(self.context as *mut c_void);
+                self.context = ptr::null_mut();
+            }
+            if !self.service.is_null() {
+                let base = self.service;
+                self.service = ptr::null_mut();
+                release(&mut (*base).tip as *mut _ as *mut c_void);
+            }
+        }
+    }
 }
 
 static V_EDIT_SESSION: ITfEditSessionVtbl = ITfEditSessionVtbl {
@@ -408,24 +431,38 @@ unsafe extern "system" fn edit_query_interface(
     riid: *const Guid,
     out: *mut *mut c_void,
 ) -> HRESULT {
-    if riid.is_null() || out.is_null() {
-        return E_POINTER;
-    }
-    *out = ptr::null_mut();
-    if *riid == IID_IUNKNOWN {
-        *out = this; // 栈上一次性对象，IUnknown 直接返回自身
-        S_OK
-    } else {
-        E_NOINTERFACE
-    }
+    crate::guard(E_FAIL, || unsafe {
+        if riid.is_null() || out.is_null() {
+            return E_POINTER;
+        }
+        *out = ptr::null_mut();
+        let iid = *riid;
+        if iid == IID_IUNKNOWN || iid == IID_ITF_EDIT_SESSION {
+            *out = this;
+            edit_add_ref(this);
+            S_OK
+        } else {
+            E_NOINTERFACE
+        }
+    })
 }
 
-unsafe extern "system" fn edit_add_ref(_this: *mut c_void) -> ULONG {
-    1
+unsafe extern "system" fn edit_add_ref(this: *mut c_void) -> ULONG {
+    let es = &mut *(this as *mut EditSession);
+    es.ref_count = es.ref_count.saturating_add(1);
+    es.ref_count
 }
 
-unsafe extern "system" fn edit_release(_this: *mut c_void) -> ULONG {
-    1
+unsafe extern "system" fn edit_release(this: *mut c_void) -> ULONG {
+    crate::guard(0, || unsafe {
+        let es = &mut *(this as *mut EditSession);
+        es.ref_count = es.ref_count.saturating_sub(1);
+        let count = es.ref_count;
+        if count == 0 {
+            drop(Box::from_raw(this as *mut EditSession));
+        }
+        count
+    })
 }
 
 unsafe fn wide(s: &str) -> Vec<u16> {
@@ -487,14 +524,21 @@ unsafe extern "system" fn edit_do_edit_session(
     this: *mut ITfEditSession,
     ec: u32,
 ) -> HRESULT {
+    crate::guard(E_FAIL, || unsafe { edit_do_edit_session_inner(this, ec) })
+}
+
+unsafe fn edit_do_edit_session_inner(this: *mut ITfEditSession, ec: u32) -> HRESULT {
     let es = &*(this as *const EditSession);
     let tsf = &mut *es.service;
-    let ctx = ComPtr::from_raw(es.context).map(|p| p.clone());
-    let Some(context) = ctx else {
+    // EditSession 自己持有一份 context 引用；这里再临时加一份供本次会话使用。
+    let Some(context) = ComPtr::add_ref_from_raw(es.context) else {
         return E_INVALIDARG;
     };
+    let Some(action) = es.action.as_ref() else {
+        return E_FAIL;
+    };
 
-    match &es.action {
+    match action {
         EditAction::Update(preedit) => {
             if tsf.composition.is_none() {
                 let mut sel = TfSelection {
@@ -671,9 +715,8 @@ impl TextService {
         if ptim.is_null() {
             return E_INVALIDARG;
         }
-        // 借用传入指针，额外持有一份引用（临时 ComPtr 释放的是借用计数）。
-        let mgr = ComPtr::from_raw(ptim).map(|p| p.clone());
-        let Some(mgr) = mgr else {
+        // 对借用的线程管理器指针新增一份引用（不能 from_raw+clone，会多 Release 一次）。
+        let Some(mgr) = (unsafe { ComPtr::add_ref_from_raw(ptim) }) else {
             return E_FAIL;
         };
         self.deactivate();
@@ -731,16 +774,18 @@ impl TextService {
 
     /// 候选栏被鼠标点击时由 WndProc 回调。
     unsafe extern "system" fn on_candidate_selected(index: usize) {
-        let base = ACTIVE_SERVICE.load(Ordering::Acquire);
-        if base.is_null() {
-            return;
-        }
-        let tsf = &mut *(base as *mut TextService);
-        match index {
-            CLICK_PREV_PAGE => tsf.flip_page(-1),
-            CLICK_NEXT_PAGE => tsf.flip_page(1),
-            _ => tsf.commit_index(index),
-        }
+        crate::guard((), || unsafe {
+            let base = ACTIVE_SERVICE.load(Ordering::Acquire);
+            if base.is_null() {
+                return;
+            }
+            let tsf = &mut *(base as *mut TextService);
+            match index {
+                CLICK_PREV_PAGE => tsf.flip_page(-1),
+                CLICK_NEXT_PAGE => tsf.flip_page(1),
+                _ => tsf.commit_index(index),
+            }
+        });
     }
 
     /// 配置热更新：每 400ms 最多检查一次 config.toml 的修改时间，
@@ -783,7 +828,6 @@ impl TextService {
         let Some(text) = self.session.select(index) else {
             return;
         };
-        let _ = self.session.save();
         self.request_edit(EditAction::Commit(text));
         self.candidate.hide();
     }
@@ -792,23 +836,34 @@ impl TextService {
         let Some(context) = self.context.clone().or_else(|| self.focused_context()) else {
             return false;
         };
-        let mut es = EditSession {
+        let ctx_ptr = context.as_ptr();
+        // EditSession 与 service 各自持有独立引用，异步执行时也不会悬垂。
+        unsafe {
+            ((*ITfContext::unknown_vtbl(ctx_ptr)).add_ref)(ctx_ptr as *mut c_void);
+            add_ref(&mut self.tip as *mut _ as *mut c_void);
+        }
+        let session = Box::new(EditSession {
             lp_vtbl: &V_EDIT_SESSION,
+            ref_count: 1,
             service: self as *mut Self,
-            context: context.as_ptr(),
-            action,
-        };
+            context: ctx_ptr,
+            action: Some(action),
+        });
+        let raw = Box::into_raw(session) as *mut ITfEditSession;
         let mut hr_session = S_OK;
         let hr = unsafe {
             ((*(*context.as_ptr()).lp_vtbl).request_edit_session)(
                 context.as_ptr(),
                 self.client_id,
-                &mut es as *mut _ as *mut ITfEditSession,
-                TF_ES_SYNC | TF_ES_READWRITE,
+                raw,
+                TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
                 &mut hr_session,
             )
         };
-        hr == S_OK && hr_session == S_OK
+        // 释放我们持有的初始引用；若 TSF 异步排队，它会自己持有引用。
+        unsafe { edit_release(raw as *mut c_void) };
+        // 异步执行时 hr_session 为 TF_S_ASYNC（正数成功码），因此按 >= 0 判断成功。
+        hr == S_OK && hr_session >= 0
     }
 
     fn focused_context(&mut self) -> Option<ComPtr<ITfContext>> {
@@ -869,15 +924,49 @@ impl TextService {
             return true;
         }
         let letter = (VK_A..=VK_Z).contains(&vk);
+        let digit_row = (VK_1..=VK_9).contains(&vk);
+        let numpad = (VK_NUMPAD1..=VK_NUMPAD9).contains(&vk);
+        let nine = self.session.config().scheme == shurufa_core::config::PinyinScheme::Nine;
+        if nine {
+            // 九键：数字小键盘 1-9 用于输入 T9 编码，主键盘 1-9 仍用于选词。
+            if numpad {
+                return true;
+            }
+            if self.session.is_composing() {
+                return letter
+                    || digit_row
+                    || matches!(
+                        vk,
+                        VK_BACK | VK_SPACE | VK_RETURN | VK_ESCAPE | VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN
+                    );
+            }
+            return false;
+        }
         if self.session.is_composing() {
             letter
-                || (VK_1..=VK_9).contains(&vk)
+                || digit_row
                 || matches!(
                     vk,
                     VK_BACK | VK_SPACE | VK_RETURN | VK_ESCAPE | VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN
                 )
         } else {
             letter
+        }
+    }
+
+    /// 向会话送入一个编码字符并更新 composition / 候选栏。
+    fn feed_compose_char(&mut self, ch: char) {
+        match self.session.feed(ch) {
+            None => {
+                let preedit = self.session.buffer().to_string();
+                if self.request_edit(EditAction::Update(preedit)) {
+                    self.refresh_candidates();
+                }
+            }
+            Some(text) => {
+                self.request_edit(EditAction::Commit(text));
+                self.candidate.hide();
+            }
         }
     }
 
@@ -891,26 +980,34 @@ impl TextService {
             return true;
         }
         if !pic.is_null() {
-            let ctx = unsafe { ComPtr::from_raw(pic).map(|p| p.clone()) };
-            if let Some(c) = ctx {
+            // pic 是 TSF 借给回调的指针，必须新增引用后再持有。
+            if let Some(c) = unsafe { ComPtr::add_ref_from_raw(pic) } {
                 self.context = Some(c);
             }
         }
+        let nine = self.session.config().scheme == shurufa_core::config::PinyinScheme::Nine;
         let letter = (VK_A..=VK_Z).contains(&vk);
-        if letter {
-            let ch = (vk as u8 as char).to_ascii_lowercase();
-            match self.session.feed(ch) {
-                None => {
-                    let preedit = self.session.buffer().to_string();
-                    if self.request_edit(EditAction::Update(preedit)) {
-                        self.refresh_candidates();
-                    }
+        if nine {
+            if (VK_NUMPAD1..=VK_NUMPAD9).contains(&vk) {
+                let digit = (vk - VK_NUMPAD1 + 1) as u8 as char;
+                if digit != '1' {
+                    self.feed_compose_char(digit);
                 }
-                Some(text) => {
-                    self.request_edit(EditAction::Commit(text));
-                    self.candidate.hide();
-                }
+                return true;
             }
+            if letter && self.session.is_composing() {
+                // 九键拼写中按到字母：把数字编码原样上屏并附上该字母。
+                let mut raw = self.session.buffer().to_string();
+                raw.push((vk as u8 as char).to_ascii_lowercase());
+                self.session.clear();
+                self.request_edit(EditAction::Commit(raw));
+                self.candidate.hide();
+                return true;
+            }
+        }
+        if letter && !nine {
+            let ch = (vk as u8 as char).to_ascii_lowercase();
+            self.feed_compose_char(ch);
             return true;
         }
         if !self.session.is_composing() {
@@ -973,6 +1070,8 @@ const V_TIP_EX: ITfTextInputProcessorExVtbl = ITfTextInputProcessorExVtbl {
     query_interface: query_interface,
     add_ref: add_ref,
     release: release,
+    activate: activate,
+    deactivate: deactivate,
     activate_ex: activate_ex,
 };
 
@@ -1059,7 +1158,7 @@ unsafe extern "system" fn activate(
     ptim: *mut ITfThreadMgr,
     tid: u32,
 ) -> HRESULT {
-    owner_of(this).activate(ptim, tid)
+    crate::guard(E_FAIL, || unsafe { owner_of(this).activate(ptim, tid) })
 }
 
 unsafe extern "system" fn activate_ex(
@@ -1068,17 +1167,21 @@ unsafe extern "system" fn activate_ex(
     tid: u32,
     _flags: u32,
 ) -> HRESULT {
-    owner_of(this).activate(ptim, tid)
+    crate::guard(E_FAIL, || unsafe { owner_of(this).activate(ptim, tid) })
 }
 
 unsafe extern "system" fn deactivate(this: *mut c_void) -> HRESULT {
-    owner_of(this).deactivate();
-    S_OK
+    crate::guard(E_FAIL, || unsafe {
+        owner_of(this).deactivate();
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_key_set_focus(this: *mut c_void, foreground: i32) -> HRESULT {
-    owner_of(this).on_focus_changed(foreground != 0);
-    S_OK
+    crate::guard(S_OK, || unsafe {
+        owner_of(this).on_focus_changed(foreground != 0);
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_test_key_down(
@@ -1091,8 +1194,11 @@ unsafe extern "system" fn on_test_key_down(
     if eaten.is_null() {
         return E_POINTER;
     }
-    *eaten = owner_of(this).would_eat(wparam as u32) as i32;
-    S_OK
+    *eaten = 0;
+    crate::guard(E_FAIL, || unsafe {
+        *eaten = owner_of(this).would_eat(wparam as u32) as i32;
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_test_key_up(
@@ -1119,8 +1225,11 @@ unsafe extern "system" fn on_key_down(
     if eaten.is_null() {
         return E_POINTER;
     }
-    *eaten = owner_of(this).process_key(pic, wparam as u32) as i32;
-    S_OK
+    *eaten = 0;
+    crate::guard(E_FAIL, || unsafe {
+        *eaten = owner_of(this).process_key(pic, wparam as u32) as i32;
+        S_OK
+    })
 }
 
 unsafe extern "system" fn on_key_up(
@@ -1155,11 +1264,13 @@ unsafe extern "system" fn on_composition_terminated(
     _ec: u32,
     _comp: *mut ITfComposition,
 ) -> HRESULT {
-    let owner = owner_of(this);
-    owner.composition = None;
-    owner.session.clear();
-    owner.candidate.hide();
-    S_OK
+    crate::guard(S_OK, || unsafe {
+        let owner = owner_of(this);
+        owner.composition = None;
+        owner.session.clear();
+        owner.candidate.hide();
+        S_OK
+    })
 }
 
 unsafe extern "system" fn stub_sink(_this: *mut c_void, _arg: *mut c_void) -> HRESULT {
@@ -1171,10 +1282,12 @@ unsafe extern "system" fn on_thread_set_focus(
     _focus: *mut c_void,
     _prev: *mut c_void,
 ) -> HRESULT {
-    let owner = owner_of(this);
-    owner.context = None;
-    owner.candidate.hide();
-    S_OK
+    crate::guard(S_OK, || unsafe {
+        let owner = owner_of(this);
+        owner.context = None;
+        owner.candidate.hide();
+        S_OK
+    })
 }
 
 // ---------- IClassFactory / DLL 导出 ----------
@@ -1233,32 +1346,34 @@ unsafe extern "system" fn cf_create_instance(
     riid: *const Guid,
     out: *mut *mut c_void,
 ) -> HRESULT {
-    if !outer.is_null() {
-        return crate::com::CLASS_E_NOAGGREGATION;
-    }
-    if riid.is_null() || out.is_null() {
-        return E_POINTER;
-    }
-    *out = ptr::null_mut();
-    let iid = *riid;
-    if iid != IID_ITF_TEXT_INPUT_PROCESSOR
-        && iid != IID_ITF_TEXT_INPUT_PROCESSOR_EX
-        && iid != IID_IUNKNOWN
-    {
-        return E_NOINTERFACE;
-    }
-    let service = TextService::new();
-    // 必须移交 Box 所有权，否则函数返回时对象被销毁，TSF 将拿到悬垂指针。
-    let base = Box::into_raw(service);
-    let part: *mut c_void = if iid == IID_ITF_TEXT_INPUT_PROCESSOR_EX {
-        &mut (*base).tip_ex as *mut _ as *mut c_void
-    } else {
-        &mut (*base).tip as *mut _ as *mut c_void
-    };
-    let hr = query_interface(part, &iid, out);
-    // 释放构造时的初始引用，保留 QueryInterface 增加的引用供 TSF 持有。
-    release(part);
-    hr
+    crate::guard(E_FAIL, || unsafe {
+        if !outer.is_null() {
+            return crate::com::CLASS_E_NOAGGREGATION;
+        }
+        if riid.is_null() || out.is_null() {
+            return E_POINTER;
+        }
+        *out = ptr::null_mut();
+        let iid = *riid;
+        if iid != IID_ITF_TEXT_INPUT_PROCESSOR
+            && iid != IID_ITF_TEXT_INPUT_PROCESSOR_EX
+            && iid != IID_IUNKNOWN
+        {
+            return E_NOINTERFACE;
+        }
+        let service = TextService::new();
+        // 必须移交 Box 所有权，否则函数返回时对象被销毁，TSF 将拿到悬垂指针。
+        let base = Box::into_raw(service);
+        let part: *mut c_void = if iid == IID_ITF_TEXT_INPUT_PROCESSOR_EX {
+            &mut (*base).tip_ex as *mut _ as *mut c_void
+        } else {
+            &mut (*base).tip as *mut _ as *mut c_void
+        };
+        let hr = query_interface(part, &iid, out);
+        // 释放构造时的初始引用，保留 QueryInterface 增加的引用供 TSF 持有。
+        release(part);
+        hr
+    })
 }
 
 unsafe extern "system" fn cf_lock_server(_this: *mut c_void, lock: i32) -> HRESULT {
@@ -1276,10 +1391,10 @@ pub extern "system" fn DllGetClassObject(
     riid: *const Guid,
     ppv: *mut *mut c_void,
 ) -> HRESULT {
-    if rclsid.is_null() || riid.is_null() || ppv.is_null() {
-        return E_POINTER;
-    }
-    unsafe {
+    crate::guard(E_FAIL, || unsafe {
+        if rclsid.is_null() || riid.is_null() || ppv.is_null() {
+            return E_POINTER;
+        }
         *ppv = ptr::null_mut();
         let clsid = *rclsid;
         if clsid != crate::CLSID_SHURUFA_GUID {
@@ -1293,7 +1408,7 @@ pub extern "system" fn DllGetClassObject(
         let hr = cf_query_interface(base, riid, ppv);
         cf_release(base);
         hr
-    }
+    })
 }
 
 #[no_mangle]
@@ -1338,7 +1453,7 @@ pub(crate) fn on_tray_action(cmd: u32) {
                 crate::statusbar::set_cn_punct(!crate::statusbar::is_cn_punct());
             }
             crate::tray::CMD_ABOUT => {
-                let msg = "输入法 v0.3.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
+                let msg = "输入法 v0.4.0\n轻量 · 离线 · 单机\nWorkBuddy & likeweixue\nhttps://github.com/likeweixue/shurufa";
                 let text: Vec<u16> = msg.encode_utf16().chain(Some(0)).collect();
                 let cap: Vec<u16> = "关于 输入法".encode_utf16().chain(Some(0)).collect();
                 MessageBoxW(ptr::null_mut(), text.as_ptr(), cap.as_ptr(), 0);

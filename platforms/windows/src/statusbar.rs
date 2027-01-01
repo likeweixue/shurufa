@@ -256,7 +256,11 @@ unsafe fn paint(hwnd: HWND) {
     EndPaint(hwnd, &ps);
 }
 
-unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, _wparam: WPARAM, lparam: LPARAM) -> isize {
+unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> isize {
+    crate::guard(0, || unsafe { wnd_proc_inner(hwnd, msg, wparam, lparam) })
+}
+
+unsafe fn wnd_proc_inner(hwnd: HWND, msg: u32, _wparam: WPARAM, lparam: LPARAM) -> isize {
     match msg {
         WM_ERASEBKGND => 1,
         WM_PAINT => {

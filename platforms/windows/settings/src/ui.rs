@@ -169,9 +169,16 @@ fn paint_basic(hdc: win::HDC, s: &State) {
         frame(hdc, rect(36, 136, W - 36, 137), C_BORDER);
 
         label(hdc, "拼音方案", rect(36, 158, 190, 184), s.font_body, C_TEXT);
-        option(hdc, rect(200, 150, 310, 186), "全拼", s.cfg.scheme == PinyinScheme::Quanpin, s.font_body);
-        option(hdc, rect(320, 150, 470, 186), "双拼 · 微软", s.cfg.scheme == PinyinScheme::Shuangpin, s.font_body);
-        label(hdc, "两键一个音节，zh=v、ch=i、sh=u，零声母用 o", rect(486, 158, 724, 184), s.font_small, C_MUTED);
+        option(hdc, rect(200, 150, 280, 186), "全拼", s.cfg.scheme == PinyinScheme::Quanpin, s.font_body);
+        option(hdc, rect(288, 150, 438, 186), "双拼 · 微软", s.cfg.scheme == PinyinScheme::Shuangpin, s.font_body);
+        option(hdc, rect(446, 150, 576, 186), "九键", s.cfg.scheme == PinyinScheme::Nine, s.font_body);
+        label(
+            hdc,
+            "九键：用右侧数字小键盘 2–9 拼写（2=abc … 9=wxyz），主键盘 1–9 仍用于选词",
+            rect(200, 186, 724, 208),
+            s.font_small,
+            C_MUTED,
+        );
 
         label(hdc, "每页候选数", rect(36, 218, 190, 244), s.font_body, C_TEXT);
         option(hdc, rect(150, 210, 194, 246), "−", false, s.font_head);
@@ -231,7 +238,8 @@ fn paint_about(hdc: win::HDC, s: &State) {
     unsafe {
         txt(hdc, "关于", rect(36, 68, 400, 102), s.font_title, C_TEXT);
         frame(hdc, rect(36, 136, W - 36, 137), C_BORDER);
-        txt(hdc, "输入法 v0.3.0", rect(36, 160, 500, 200), s.font_title, C_TEXT);
+        let ver = format!("输入法 v{}", env!("CARGO_PKG_VERSION"));
+        txt(hdc, &ver, rect(36, 160, 500, 200), s.font_title, C_TEXT);
         label(hdc, "轻量 · 离线 · 单机 · 零第三方依赖", rect(36, 206, 700, 230), s.font_body, C_MUTED);
 
         label(hdc, "项目地址", rect(36, 258, 200, 280), s.font_small, C_MUTED);
@@ -253,21 +261,24 @@ fn draw_preview(hdc: win::HDC, r: Rect, style: UiStyle, s: &State, large: bool) 
     unsafe {
         match style {
             UiStyle::Modern => {
-                let h = if large { 52 } else { 40 };
-                let bar = rect(r.left, r.top, r.right.min(r.left + if large { 560 } else { 180 }), r.top + h);
+                let h = if large { 48 } else { 36 };
+                let bar = rect(r.left, r.top, r.right.min(r.left + if large { 560 } else { 210 }), r.top + h);
                 let brush = win::CreateSolidBrush(C_DARK);
                 let old = win::SelectObject(hdc, brush);
                 RoundRect(hdc, bar.left, bar.top, bar.right, bar.bottom, h, h);
                 win::SelectObject(hdc, old);
                 win::DeleteObject(brush);
-                let green = rect(bar.left + 8, bar.top + 5, bar.left + (if large { 96 } else { 70 }), bar.bottom - 5);
+                // 内边距与项间距一致，选中项独立成胶囊
+                let pad = if large { 6 } else { 4 };
+                let green = rect(bar.left + pad, bar.top + pad, bar.left + (if large { 108 } else { 82 }), bar.bottom - pad);
+                let gh = green.bottom - green.top;
                 let b = win::CreateSolidBrush(C_GREEN);
                 let old = win::SelectObject(hdc, b);
-                RoundRect(hdc, green.left, green.top, green.right, green.bottom, h - 10, h - 10);
+                RoundRect(hdc, green.left, green.top, green.right, green.bottom, gh, gh);
                 win::SelectObject(hdc, old);
                 win::DeleteObject(b);
-                text(hdc, "1 你好", rect(green.left + 6, green.top, green.right, green.bottom), f, C_WHITE, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
-                text(hdc, "2 逆号  3 泥嚎", rect(green.right + 10, bar.top, bar.right, bar.bottom), f, 0x00C4_C4C4, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
+                text(hdc, "1 你好", green, f, C_WHITE, win::DT_CENTER | win::DT_VCENTER | win::DT_SINGLELINE);
+                text(hdc, "2 逆号  3 泥嚎", rect(green.right + pad, bar.top, bar.right, bar.bottom), f, 0x00C4_C4C4, win::DT_LEFT | win::DT_VCENTER | win::DT_SINGLELINE);
             }
             UiStyle::Classic => {
                 let h = if large { 60 } else { 44 };
@@ -335,10 +346,12 @@ fn click(hwnd: win::HWND, x: i32, y: i32) {
     s.saved = false;
     match s.tab {
         0 => {
-            if in_rect(rect(200, 150, 310, 186), x, y) {
+            if in_rect(rect(200, 150, 280, 186), x, y) {
                 s.cfg.scheme = PinyinScheme::Quanpin;
-            } else if in_rect(rect(320, 150, 470, 186), x, y) {
+            } else if in_rect(rect(288, 150, 438, 186), x, y) {
                 s.cfg.scheme = PinyinScheme::Shuangpin;
+            } else if in_rect(rect(446, 150, 576, 186), x, y) {
+                s.cfg.scheme = PinyinScheme::Nine;
             } else if in_rect(rect(200, 270, 280, 306), x, y) {
                 s.cfg.fuzzy_pinyin = !s.cfg.fuzzy_pinyin;
             } else if in_rect(rect(200, 330, 280, 366), x, y) {

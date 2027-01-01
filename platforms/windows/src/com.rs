@@ -120,6 +120,18 @@ impl<T: ComInterface> ComPtr<T> {
         }
     }
 
+    /// 对**借用**的 COM 指针新增一份引用并返回持有者。
+    ///
+    /// 直接把借用指针包成 `from_raw` 再 `clone()` 是错误的：`clone()` 加的引用会
+    /// 被临时对象析构抵消，最终反而多调用一次 `Release()`。
+    pub unsafe fn add_ref_from_raw(ptr: *mut T) -> Option<Self> {
+        if ptr.is_null() {
+            return None;
+        }
+        ((*T::unknown_vtbl(ptr)).add_ref)(ptr as *mut c_void);
+        Some(Self { ptr })
+    }
+
     pub fn as_ptr(&self) -> *mut T {
         self.ptr
     }

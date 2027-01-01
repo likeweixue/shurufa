@@ -72,11 +72,10 @@ impl Dictionary {
         dict
     }
 
-    /// 加载内置词库并叠加用户词库文件（文件不存在时视为空）。
+    /// 加载内置词库并叠加用户词库文件（文件不存在或暂时不可读时视为空）。
     pub fn with_user_file(path: &Path) -> io::Result<Self> {
         let mut dict = Self::builtin();
-        if path.exists() {
-            let text = fs::read_to_string(path)?;
+        if let Ok(text) = fs::read_to_string(path) {
             dict.import_text(&text, true);
         }
         Ok(dict)

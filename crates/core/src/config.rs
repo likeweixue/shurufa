@@ -11,6 +11,8 @@ pub enum PinyinScheme {
     Quanpin,
     /// 双拼：微软拼音双拼方案，两键一个音节。
     Shuangpin,
+    /// 九键：数字小键盘 2-9 按九宫格映射（T9）输入拼音。
+    Nine,
 }
 
 impl PinyinScheme {
@@ -18,6 +20,7 @@ impl PinyinScheme {
         match self {
             Self::Quanpin => "quanpin",
             Self::Shuangpin => "shuangpin",
+            Self::Nine => "nine",
         }
     }
 }
@@ -104,10 +107,10 @@ impl Config {
                     "auto_learn" => cfg.auto_learn = parse_bool(value, cfg.auto_learn),
                     "english_mode" => cfg.english_mode = parse_bool(value, cfg.english_mode),
                     "pinyin_scheme" => {
-                        cfg.scheme = if value.eq_ignore_ascii_case("shuangpin") {
-                            PinyinScheme::Shuangpin
-                        } else {
-                            PinyinScheme::Quanpin
+                        cfg.scheme = match value.to_ascii_lowercase().as_str() {
+                            "shuangpin" => PinyinScheme::Shuangpin,
+                            "nine" | "jiujian" | "t9" => PinyinScheme::Nine,
+                            _ => PinyinScheme::Quanpin,
                         }
                     }
                     "ui_style" => {
@@ -139,7 +142,7 @@ impl Config {
                 "auto_learn = {}\n",
                 "# 默认英文输入模式\n",
                 "english_mode = {}\n",
-                "# 拼音方案：quanpin（全拼）/ shuangpin（微软双拼）\n",
+                "# 拼音方案：quanpin（全拼）/ shuangpin（微软双拼）/ nine（九键）\n",
                 "pinyin_scheme = {}\n",
                 "# 候选栏样式：modern（现代）/ classic（经典）/ minimal（简约）\n",
                 "ui_style = {}\n",
